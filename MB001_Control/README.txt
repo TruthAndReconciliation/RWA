@@ -14,7 +14,10 @@ the same effect. A refused zero prints ERR IMU_INVALID_OR_MOVING.
 
 Connect the BNO055 to GPIO8 SDA, GPIO9 SCL, 3.3 V and GND. Address is 0x28,
 bus frequency 100 kHz, IMU fusion mode uses gyro and accelerometer.
-The sensor must achieve gyro and accelerometer calibration 3/3 before valid=1.
+The sensor must achieve gyro calibration 3/3 before valid=1. Accelerometer
+calibration is reported but does not block bench arming or UART packets. Its
+gravity magnitude and sensor status must still pass the validity checks.
+A full accelerometer calibration 3/3 is still required for IMU_ZERO and IMU_SAVE.
 A Y press establishes the mounting upright reference, not the sensor's internal
 gyro/accelerometer calibration. After the sensor reaches gyro/accelerometer 3/3, hold the
 motorcycle still, and send IMU_SAVE on USB. The command stores the BNO055
@@ -48,7 +51,7 @@ and Xbox steering alone determines A. Physical calibration, timing, fault
 behavior and steering sign still need bench verification.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.6.0-xbox-imu-uart. Send STATUS, pair the controller, and verify live
+0.6.1-xbox-imu-uart. Send STATUS, pair the controller, and verify live
 GAMEPAD, imu_valid, lean/pitch and PACKET values. Use IMU_ZERO or press Y while
 upright and still. Test B and check PACKET e=1 remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.

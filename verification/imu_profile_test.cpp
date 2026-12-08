@@ -15,7 +15,7 @@ int main() {
   Wire.regs[1] = 0xfb;
   Wire.regs[2] = 0x32;
   Wire.regs[3] = 0x0f;
-  Wire.regs[0x35] = 0x3c;
+  Wire.regs[0x35] = 0x30; // Gyro 3, accelerometer 0.
   Wire.regs[0x39] = 5;
   Wire.regs[0x32] = 0xd5;
   Wire.regs[0x33] = 3;
@@ -26,6 +26,12 @@ int main() {
   assert(!saveIMUCalibration());
   sample(); sample();
   assert(isIMUReady());
+  assert(getIMUData().gyroCal == 3 && getIMUData().accelCal == 0);
+  assert(!zeroIMU());
+  assert(!saveIMUCalibration());
+  Wire.regs[0x35] = 0x3c;
+  sample();
+  assert(isIMUReady() && getIMUData().accelCal == 3);
   for (int i=0; i<22; ++i) Wire.regs[0x55+i] = i+1;
   assert(saveIMUCalibration());
   assert(savedProfileLength == 32);

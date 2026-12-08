@@ -8,7 +8,9 @@ BNO055 ESP32-S3. It now reads the BNO055 on GPIO8/9 and sends validated
 when sensor data is calibrated and stationary. IMU_SAVE stores a calibrated
 BNO055 profile in NVS and the sketch restores it at boot. STATUS and TELEMETRY 1 report
 live IMU data and the last packet written. A fresh neutral Xbox report arms
-the control board automatically. B latches E=1 until reset.
+the control board automatically once the IMU health and gyro calibration checks
+pass. Accelerometer calibration is reported but is not an arming requirement;
+IMU_ZERO and IMU_SAVE still require it at 3/3. B latches E=1 until reset.
 See [control board setup](MB001_Control/README.txt). The separate actuator
 firmware still needs a compatible UART receiver. Lean feedback is measured;
 PID correction is not active yet. The older Wi-Fi and IMU design below is

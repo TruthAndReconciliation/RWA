@@ -17,7 +17,7 @@
 #include "HardwareProtocol.h"
 #include <esp_system.h>
 
-const char FIRMWARE_VERSION[] = "0.6.0-xbox-imu-uart";
+const char FIRMWARE_VERSION[] = "0.6.1-xbox-imu-uart";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;

@@ -111,7 +111,7 @@ void updateIMU() {
   next.error = health.getError();
   float g = magnitude(next.gravity);
   next.valid = sampled && elapsed <= staleMs * 1000 && g > 8 && g < 11 &&
-               next.gyroCal == 3 && next.accelCal == 3 && next.status == 5 && next.error == 0;
+               next.gyroCal == 3 && next.status == 5 && next.error == 0;
   next.zeroed = data.zeroed;
   next.lean = bench::wrap(bench::lean(next.gravity.y, next.gravity.z) - leanZero);
   next.pitch = bench::wrap(bench::pitch(next.gravity.x, next.gravity.y, next.gravity.z) - pitchZero);
@@ -120,7 +120,8 @@ void updateIMU() {
 }
 
 bool zeroIMU() {
-  if (!isIMUReady() || magnitude(data.rates) >= 2 || magnitude(data.acceleration) >= .3f)
+  if (!isIMUReady() || data.accelCal != 3 || magnitude(data.rates) >= 2 ||
+      magnitude(data.acceleration) >= .3f)
     return false;
   leanZero = bench::lean(data.gravity.y, data.gravity.z);
   pitchZero = bench::pitch(data.gravity.x, data.gravity.y, data.gravity.z);
@@ -132,7 +133,7 @@ bool zeroIMU() {
 bool wasIMUCalibrationRestored() { return profileRestored; }
 
 bool saveIMUCalibration() {
-  if (!initialized || !isIMUReady() || magnitude(data.rates) >= 2 ||
+  if (!initialized || !isIMUReady() || data.accelCal != 3 || magnitude(data.rates) >= 2 ||
       magnitude(data.acceleration) >= .3f) return false;
   SavedCalibration saved{};
   saved.magic = calibrationMagic;
