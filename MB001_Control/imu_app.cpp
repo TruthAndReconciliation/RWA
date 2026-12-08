@@ -47,7 +47,7 @@ void invalidate() {
 }
 }
 
-bool setupIMU() {
+bool setupIMU(bool restoreSavedProfile) {
   invalidate();
   sampled = false;
   profileRestored = false;
@@ -56,10 +56,23 @@ bool setupIMU() {
   if (initialized) {
     Wire.setTimeOut(50);
     initialized = imu.begin();
-    if (initialized) profileRestored = restoreCalibration();
+    if (initialized && restoreSavedProfile) profileRestored = restoreCalibration();
   }
   previousUs = micros();
   return initialized;
+}
+
+bool formatIMUDiagnostics(char* out, size_t capacity) {
+  uint8_t chip = 0, mode = 0, power = 0, clock = 0, trigger = 0, selfTest = 0;
+  BNO055SystemCodes codes;
+  if (!busStarted ||
+      !imu.getDiagnostics(chip, mode, power, clock, trigger, selfTest) ||
+      !imu.getSystemCodes(codes)) return false;
+  snprintf(out, capacity,
+           "IMU_DIAG chip=0x%02x mode=0x%02x power=0x%02x clock=0x%02x trigger=0x%02x selftest=0x%02x status=%d error=%d restored=%d",
+           chip, mode, power, clock, trigger, selfTest,
+           codes.getStatus(), codes.getError(), profileRestored);
+  return true;
 }
 
 uint8_t probeIMUAddress(uint8_t address) {

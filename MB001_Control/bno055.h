@@ -50,6 +50,8 @@ class BNO055 {
         BNO055();
         bool begin();
         bool getSystemCodes(BNO055SystemCodes& systemCodes);
+        bool getDiagnostics(uint8_t& chipId, uint8_t& mode, uint8_t& power,
+                            uint8_t& clock, uint8_t& trigger, uint8_t& selfTest);
         bool getOrientation(Orientation& orientation);
         bool getCalibrationStatus(BNO055CalibrationStatus& calibrationStatus);
         int getOperatingMode();

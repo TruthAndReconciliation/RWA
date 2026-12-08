@@ -126,6 +126,18 @@ void reject(Print& out, const char* reason) {
 void processCommand(CommandPort& port, char* line) {
   Print& out = *port.stream; // replies go back where the command came from
   Command command;
+  if (strcmp(line, "IMU_DIAG") == 0) {
+    char diagnostic[180];
+    if (controller.state != DISARMED) out.println("ERR DISARM_BEFORE_IMU_DIAG");
+    else if (formatIMUDiagnostics(diagnostic, sizeof(diagnostic))) out.println(diagnostic);
+    else out.println("ERR IMU_DIAG_READ_FAILED");
+    return;
+  }
+  if (strcmp(line, "IMU_RETRY_RAW") == 0) {
+    if (controller.state != DISARMED) out.println("ERR DISARM_BEFORE_IMU_RETRY");
+    else out.println(setupIMU(false) ? "OK IMU_RETRY_RAW" : "ERR IMU_INIT_FAILED");
+    return;
+  }
   if (strcmp(line, "IMU_PROBE") == 0) {
     if (controller.state != DISARMED) out.println("ERR DISARM_BEFORE_IMU_PROBE");
     else out.printf("IMU_PROBE addr28=%u addr29=%u (0=detected)\n",
@@ -153,7 +165,7 @@ void processCommand(CommandPort& port, char* line) {
   const char* error = nullptr;
   switch (command.kind) {
     case CMD_HELP:
-      out.println("HELP VERSION PING STATUS HEALTH IMU_PROBE IMU_RETRY IMU_ZERO IMU_SAVE DISARM STOP CLEAR_FAULT TELEMETRY 0|1");
+      out.println("HELP VERSION PING STATUS HEALTH IMU_DIAG IMU_PROBE IMU_RETRY IMU_RETRY_RAW IMU_ZERO IMU_SAVE DISARM STOP CLEAR_FAULT TELEMETRY 0|1");
       out.println("XBOX: RT throttle, LT brake priority, left X steer, hold LB enable, B stop.");
       out.println("Neutral + LB released required before enabling. Motor outputs DISABLED.");
       return;

@@ -33,6 +33,12 @@ int main() {
   assert(setupIMU());
   assert(wasIMUCalibrationRestored());
   for (int i=0; i<22; ++i) assert(Wire.regs[0x55+i] == i+1);
+  char diagnostics[180];
+  assert(formatIMUDiagnostics(diagnostics, sizeof(diagnostics)));
+  assert(strstr(diagnostics, "mode=0x08") != nullptr);
+  assert(setupIMU(false));
+  assert(!wasIMUCalibrationRestored());
+  assert(savedProfileLength == 32);
   savedProfile[12] ^= 1;
   assert(setupIMU());
   assert(!wasIMUCalibrationRestored());

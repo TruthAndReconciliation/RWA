@@ -206,6 +206,16 @@ bool BNO055::writeCalibrationProfile(const uint8_t* profile) {
     return writeOK && resumeOK && getOperatingMode() == OPERATION_MODE_IMU;
 }
 
+bool BNO055::getDiagnostics(uint8_t& chipId, uint8_t& mode, uint8_t& power,
+                            uint8_t& clock, uint8_t& trigger, uint8_t& selfTest) {
+    return readRegister(BNOInternal::PageNumber::Page0, CHIP_ID_ADDR, 1, &chipId) &&
+           readRegister(BNOInternal::PageNumber::Page0, OPR_MODE_ADDR, 1, &mode) &&
+           readRegister(BNOInternal::PageNumber::Page0, 0x3E, 1, &power) &&
+           readRegister(BNOInternal::PageNumber::Page0, 0x38, 1, &clock) &&
+           readRegister(BNOInternal::PageNumber::Page0, SYS_TRIGGER_ADDR, 1, &trigger) &&
+           readRegister(BNOInternal::PageNumber::Page0, 0x36, 1, &selfTest);
+}
+
 bool BNO055::getSystemCodes(BNO055SystemCodes& systemCodes) {
     uint8_t status;
     if (!this->readRegister(BNOInternal::PageNumber::Page0, SYS_STATUS_ADDR, 1, &status)) {

@@ -58,3 +58,10 @@ and report success or failure without rebooting the ESP32. A retry can take
 about one second because the BNO055 driver resets the sensor. A device at
 0x29 requires correcting the BNO055 address selection or driver address.
 The bus timeout is 50 ms, matching the standalone IMU prototype.
+
+For a sensor that acknowledges 0x28 but keeps status=1 and zero gravity,
+send IMU_DIAG and record its raw chip ID, operating mode, power mode, clock,
+self-test and system error. IMU_RETRY_RAW reinitializes the sensor without
+loading the saved calibration profile. It does not erase the stored profile.
+After this command, wait a few seconds and check STATUS again. Keep the
+controller DISARMED for all diagnostic commands.

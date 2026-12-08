@@ -9,7 +9,8 @@ struct IMUData {
   uint32_t timestamp = 0;  // millis at last complete read
 };
 
-bool setupIMU();
+bool setupIMU(bool restoreSavedProfile = true);
+bool formatIMUDiagnostics(char* out, size_t capacity);
 uint8_t probeIMUAddress(uint8_t address);
 void updateIMU();
 bool isIMUReady();
