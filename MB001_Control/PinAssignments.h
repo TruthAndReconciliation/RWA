@@ -18,13 +18,11 @@ namespace Pins {
   const uint8_t STEERING_DIR = 13;
   const uint8_t STEERING_ENABLE = 14;
 
-  // Reserved for Noah's BNO055 integration. I2C is not initialized yet.
+  // BNO055 I2C on the Bluetooth/controller board.
   const uint8_t IMU_SDA = 8;
   const uint8_t IMU_SCL = 9;
 
-  // Reserved for the UART link to the comms board (Serial1). Not started yet.
-  // Wires cross over: control GPIO17 (TX) -> comms GPIO18 (RX),
-  // control GPIO18 (RX) <- comms GPIO17 (TX), and GND to GND.
+  // Serial1 to the separate actuator board. Verify its RX/TX pins before wiring.
   const uint8_t LINK_TX = 17;
   const uint8_t LINK_RX = 18;
 }

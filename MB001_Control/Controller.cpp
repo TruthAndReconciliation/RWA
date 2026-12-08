@@ -46,6 +46,7 @@ const char* faultName(FaultCode fault) {
     case COMMAND_TIMEOUT: return "COMMAND_TIMEOUT";
     case GAMEPAD_DISCONNECTED: return "GAMEPAD_DISCONNECTED";
     case GAMEPAD_TIMEOUT: return "GAMEPAD_TIMEOUT";
+    case IMU_INVALID: return "IMU_INVALID";
     default: return "SERIAL_FRAME_ERROR";
   }
 }

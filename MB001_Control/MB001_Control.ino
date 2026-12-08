@@ -1,25 +1,23 @@
 /*
   MB001 control board. ESP32-S3-N16R8. USB uploads only.
-  Holding LB enables BENCH logic only. No motor outputs or IMU readings.
+  Holding LB enables BENCH logic only. No motor outputs.
   Targets are requests, NOT measured/applied motor positions.
   Defaults: throttle 0%, brake 0% (released), steering 0 (-100..100 units).
   STOP/timeout reset stored requests; they are NOT a physical brake or
   emergency stop. The team must design hardware stopping behavior.
   Serial Monitor: 115200 baud, Newline or Both NL & CR.
 
-  Commands arrive from two places with exactly the same rules:
-    - USB Serial Monitor (Serial, UART0)
-    - comms board link (Serial1, TX GPIO17 / RX GPIO18, 115200 8N1)
-  Each reply goes back out the port the command came in on. The link cannot
-  do anything USB cannot do, and neither can bypass the Xbox LB gate.
+  USB accepts diagnostics. Serial1 sends A,B,T,E to the separate actuator board.
 */
 #include "Controller.h"
 #include "Protocol.h"
 #include "PinAssignments.h"
 #include "XboxBle.h"
+#include "imu_app.h"
+#include "HardwareProtocol.h"
 #include <esp_system.h>
 
-const char FIRMWARE_VERSION[] = "0.5.0-link-bench";
+const char FIRMWARE_VERSION[] = "0.6.0-xbox-imu-uart";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -27,11 +25,39 @@ BenchController controller;
 GamepadInput gamepad;
 uint32_t rejectedCommands = 0;
 uint32_t frameErrors = 0;
+uint32_t lastPacketMs = 0, packetCount = 0;
+HardwareCommand lastPacket{};
+bool packetSent = false, emergencyLatched = false, lastZeroButton = false;
+const uint32_t PACKET_INTERVAL_MS = 20;
 
-// One place commands can come from (USB or the comms link). Each port keeps
-// its own half-received line and its own TELEMETRY on/off setting.
+void sendHardwareCommand(uint32_t now) {
+  if (controller.state == FAULT) emergencyLatched = true;
+  bool inputFresh = gamepad.connected && gamepad.received &&
+                    uint32_t(now - gamepad.lastReportMs) < GamepadInput::TIMEOUT_MS;
+  if ((!inputFresh && !emergencyLatched) ||
+      uint32_t(now - lastPacketMs) < PACKET_INTERVAL_MS) return;
+
+  HardwareCommand command{};
+  if (emergencyLatched) command.emergency = 1;
+  else if (controller.state == ARMED && isIMUReady()) {
+    command.angle = controller.target.steering / 2;
+    command.brake = controller.target.brake > 0 ? 1 : 0;
+    command.throttle = controller.target.throttle;
+  }
+  char packet[20];
+  size_t length = serializeCommand(command, packet, sizeof(packet));
+  if (length && Serial1.availableForWrite() >= int(length)) {
+    Serial1.write((const uint8_t*)packet, length);
+    lastPacket = command;
+    packetSent = true;
+    lastPacketMs = now;
+    ++packetCount;
+  }
+}
+
+// USB command input with bounded line framing and optional telemetry.
 struct CommandPort {
-  Stream* stream;                // Serial or Serial1
+  Stream* stream;                // USB Serial
   char buffer[96] = {};          // current line being received
   size_t length = 0;             // characters in buffer so far
   bool discard = false;          // throwing away a bad line until the next '\n'
@@ -41,16 +67,29 @@ struct CommandPort {
   uint32_t commands = 0;         // complete lines received (shown in HEALTH)
   explicit CommandPort(Stream* s) : stream(s) {}
 };
+void processCommand(CommandPort& port, char* line);
+void rejectFrame(CommandPort& port);
+void readPort(CommandPort& port);
+void sendTelemetry(CommandPort& port, uint32_t now);
 CommandPort usbPort(&Serial);
-CommandPort linkPort(&Serial1);
 
 void printStatus(Print& out) {
+  const IMUData& imu = getIMUData();
   out.printf("STATUS version=%s mode=BENCH state=%s fault=%s uptime_ms=%lu "
              "requested_throttle=%d requested_brake=%d requested_steering=%d "
-             "outputs_applied=0 imu_valid=0\n",
+             "outputs_applied=0 imu_valid=%d imu_zeroed=%d imu_profile_restored=%d lean=%.2f pitch=%.2f\n",
              FIRMWARE_VERSION, stateName(controller.state), faultName(controller.fault),
              (unsigned long)millis(), controller.target.throttle,
-             controller.target.brake, controller.target.steering);
+             controller.target.brake, controller.target.steering,
+             imu.valid, imu.zeroed, wasIMUCalibrationRestored(), imu.valid ? imu.lean : NAN, imu.valid ? imu.pitch : NAN);
+  out.printf("PACKET valid=%d a=%d b=%d t=%d e=%d sent=%lu last_ms=%lu\n",
+             packetSent, lastPacket.angle, lastPacket.brake, lastPacket.throttle,
+             lastPacket.emergency, (unsigned long)packetCount, (unsigned long)lastPacketMs);
+  out.printf("IMU gravity=%.3f,%.3f,%.3f linear=%.3f,%.3f,%.3f gyro=%.3f,%.3f,%.3f gyro_cal=%d accel_cal=%d status=%d error=%d sample_ms=%lu\n",
+             imu.gravity.x, imu.gravity.y, imu.gravity.z,
+             imu.acceleration.x, imu.acceleration.y, imu.acceleration.z,
+             imu.rates.x, imu.rates.y, imu.rates.z,
+             imu.gyroCal, imu.accelCal, imu.status, imu.error, (unsigned long)imu.timestamp);
   out.printf("GAMEPAD connected=%d ready=%d fresh=%d raw_rt=%d raw_lt=%d raw_x=%d lb=%d b=%d\n",
              gamepad.connected, gamepad.ready,
              gamepad.received && uint32_t(millis()-gamepad.lastReportMs) < GamepadInput::TIMEOUT_MS,
@@ -65,13 +104,13 @@ void printHealth(Print& out) {
              (unsigned long)ESP.getFlashChipSize(), (int)esp_reset_reason(),
              (unsigned long)rejectedCommands, (unsigned long)frameErrors,
              (unsigned long)controller.faultCount);
-  out.println("HEALTH imu=NOT_IMPLEMENTED motors=NOT_IMPLEMENTED hardware_outputs=DISABLED");
+  out.println("HEALTH motors=NOT_IMPLEMENTED hardware_outputs=DISABLED");
   char bluetooth[128];
   formatXboxHealth(bluetooth, sizeof(bluetooth));
   out.println(bluetooth);
-  out.printf("LINK tx=%d rx=%d baud=%lu usb_commands=%lu link_commands=%lu\n",
+  out.printf("LINK tx=%d rx=%d baud=%lu usb_commands=%lu packets=%lu\n",
              Pins::LINK_TX, Pins::LINK_RX, (unsigned long)LINK_BAUD,
-             (unsigned long)usbPort.commands, (unsigned long)linkPort.commands);
+             (unsigned long)usbPort.commands, (unsigned long)packetCount);
   out.printf("PINS reserved_only=1 throttle_step=%d throttle_dir=%d throttle_en=%d "
              "brake_step=%d brake_dir=%d brake_en=%d "
              "steering_step=%d steering_dir=%d steering_en=%d imu_sda=%d imu_scl=%d\n",
@@ -87,14 +126,23 @@ void reject(Print& out, const char* reason) {
 void processCommand(CommandPort& port, char* line) {
   Print& out = *port.stream; // replies go back where the command came from
   Command command;
+  if (strcmp(line, "IMU_SAVE") == 0) {
+    if (controller.state != DISARMED) out.println("ERR DISARM_BEFORE_IMU_SAVE");
+    else out.println(saveIMUCalibration() ? "OK IMU_SAVE" : "ERR IMU_NOT_CALIBRATED_OR_SAVE_FAILED");
+    return;
+  }
+  if (strcmp(line, "IMU_ZERO") == 0) {
+    out.println(zeroIMU() ? "OK IMU_ZERO" : "ERR IMU_INVALID_OR_MOVING");
+    return;
+  }
   if (!parseCommand(line, command)) { reject(out, "SYNTAX"); return; }
   uint32_t now = millis();
   controller.tick(now);
-  // USB/link support only diagnostics and stop/recovery; Xbox owns movement.
+  // USB supports diagnostics and stop/recovery; Xbox owns movement.
   const char* error = nullptr;
   switch (command.kind) {
     case CMD_HELP:
-      out.println("HELP VERSION PING STATUS HEALTH DISARM STOP CLEAR_FAULT TELEMETRY 0|1");
+      out.println("HELP VERSION PING STATUS HEALTH IMU_ZERO IMU_SAVE DISARM STOP CLEAR_FAULT TELEMETRY 0|1");
       out.println("XBOX: RT throttle, LT brake priority, left X steer, hold LB enable, B stop.");
       out.println("Neutral + LB released required before enabling. Motor outputs DISABLED.");
       return;
@@ -106,6 +154,7 @@ void processCommand(CommandPort& port, char* line) {
     case CMD_STOP: controller.trip(USER_STOP); gamepad.inhibit(); break;
     case CMD_CLEAR_FAULT:
       if (controller.state != FAULT) error = "NO_LATCHED_FAULT";
+      else if (emergencyLatched) error = "HARDWARE_RESET_REQUIRED";
       else { controller.clearFault(); gamepad.inhibit(); }
       break;
     case CMD_TELEMETRY:
@@ -154,22 +203,31 @@ void sendTelemetry(CommandPort& port, uint32_t now) {
 void setup() {
   Serial.setTxBufferSize(1024);
   Serial.begin(115200);
-  // UART link to the comms board. Buffer sizes must be set before begin().
+  // UART output to the separate actuator board. Buffer sizes precede begin().
   Serial1.setRxBufferSize(512);
   Serial1.setTxBufferSize(1024);
   Serial1.begin(LINK_BAUD, SERIAL_8N1, Pins::LINK_RX, Pins::LINK_TX);
   beginXbox(controller, gamepad);
+  if (!setupIMU()) Serial.println("IMU initialization failed; check wiring and reset");
   // No wait for Serial: the controller runs with the monitor closed, too.
 }
 void loop() {
   controller.tick(millis());
   readPort(usbPort);
-  readPort(linkPort);
+
   uint32_t now = millis();
   pollXbox(now);
+  updateIMU();
+  bool zeroButton = gamepad.connected && gamepad.received && gamepad.raw.zero;
+  if (zeroButton && !lastZeroButton) {
+    Serial.println(zeroIMU() ? "OK IMU_ZERO" : "ERR IMU_INVALID_OR_MOVING");
+  }
+  lastZeroButton = zeroButton;
   now = millis(); controller.tick(now);
-  // No motor or IMU driver is initialized or called in this bench build.
+  if (controller.state == ARMED && !isIMUReady()) controller.trip(IMU_INVALID);
+  sendHardwareCommand(now);
+  // This board reports requests; the separate actuator board owns outputs.
   sendTelemetry(usbPort, now);
-  sendTelemetry(linkPort, now);
+
   delay(1); // Let the Bluetooth/RTOS tasks run.
 }

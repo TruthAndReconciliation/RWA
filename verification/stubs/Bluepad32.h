@@ -14,7 +14,7 @@ class Controller {
   bool hasData() { return data; }
   void disconnect() { rejected = true; connected = false; }
   int throttle() { return 0; } int brake() { return 0; } int axisX() { return 0; }
-  bool l1() { return false; } bool b() { return false; }
+  bool l1() { return false; } bool b() { return false; } bool y() { return false; }
 };
 using ControllerPtr = Controller*;
 struct FakeBluepad {

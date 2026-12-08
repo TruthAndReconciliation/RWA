@@ -70,5 +70,6 @@ void pollXbox(uint32_t now) {
   sample.steering = activePad->axisX();
   sample.enable = activePad->l1();
   sample.stop = activePad->b();
+  sample.zero = activePad->y();
   input->report(*bench, sample, millis());
 }

@@ -7,7 +7,8 @@ struct GamepadSample {
   int brake = 0;    // LT: 0..1023
   int steering = 0; // Left stick X: -511..512
   bool enable = false; // LB, held to drive
-  bool stop = false;   // B, latched until USB CLEAR_FAULT
+  bool stop = false;
+  bool zero = false; // Y requests upright reference   // B, latched until USB CLEAR_FAULT
 };
 
 class GamepadInput {

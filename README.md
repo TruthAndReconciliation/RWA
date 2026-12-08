@@ -1,5 +1,18 @@
 # RWA — MB001 ESP32-S3 Controllers
 
+## Bluetooth and IMU control firmware
+
+For the current Bluetooth-only setup, upload `MB001_Control` to the Xbox and
+BNO055 ESP32-S3. It now reads the BNO055 on GPIO8/9 and sends validated
+`A,B,T,E\n` requests from Xbox input over Serial1 TX17. Y sets upright zero
+when sensor data is calibrated and stationary. IMU_SAVE stores a calibrated
+BNO055 profile in NVS and the sketch restores it at boot. STATUS and TELEMETRY 1 report
+live IMU data and the last packet written. A fault latches E=1 until reset.
+See [control board setup](MB001_Control/README.txt). The separate actuator
+firmware still needs a compatible UART receiver. Lean feedback is measured;
+PID correction is not active yet. The older Wi-Fi and IMU design below is
+retained as historical branch context.
+
 ## Current firmware on this branch
 
 `MB001_Comms` runs on the communications ESP32-S3. It reads the BNO055, answers sensor and link diagnostics over USB or Wi-Fi, and sends validated steering, brake, throttle and emergency requests over UART. The older Xbox controller sketch, `MB001_Control`, is still available with its original text protocol.
