@@ -14,6 +14,11 @@ BenchController xboxController;
 GamepadInput xboxInput;
 uint32_t lastXboxSend = 0, xboxSent = 0;
 bool xboxEmergency = false;
+HardwareCommand lastXboxPacket{};
+bool hasXboxPacket = false;
+uint32_t lastXboxPacketMs = 0;
+bool usbTelemetry = false, wifiTelemetry = false;
+uint32_t lastUsbTelemetryMs = 0, lastWifiTelemetryMs = 0;
 const uint32_t XBOX_SEND_INTERVAL_MS = 20;
 
 void sendXboxCommand(uint32_t now) {
@@ -36,6 +41,9 @@ void sendXboxCommand(uint32_t now) {
     Serial1.write((const uint8_t*)packet, n);
     ++sent;
     ++xboxSent;
+    lastXboxPacket = command;
+    lastXboxPacketMs = now;
+    hasXboxPacket = true;
   }
 }
 
@@ -62,16 +70,31 @@ void replyTo(bool wifi, const char* text) {
   } else ++usbDropped;
 }
 
+void sendXboxStatus(bool wifi) {
+  char text[280];
+  snprintf(text, sizeof(text),
+           "XBOX connected=%d fresh=%d state=%s fault=%s rt=%d lt=%d x=%d lb=%d b=%d packet=%d,%d,%d,%d packet_valid=%d packet_ms=%lu sent=%lu",
+           xboxInput.connected,
+           xboxInput.received && uint32_t(millis() - xboxInput.lastReportMs) < GamepadInput::TIMEOUT_MS,
+           stateName(xboxController.state), faultName(xboxController.fault),
+           xboxInput.raw.throttle, xboxInput.raw.brake, xboxInput.raw.steering,
+           xboxInput.raw.enable, xboxInput.raw.stop,
+           lastXboxPacket.angle, lastXboxPacket.brake, lastXboxPacket.throttle,
+           lastXboxPacket.emergency, hasXboxPacket,
+           (unsigned long)lastXboxPacketMs, (unsigned long)xboxSent);
+  replyTo(wifi, text);
+}
+
 void handleCommand(const char* line, bool wifi) {
   char text[384];
   if (strcmp(line, "XBOX") == 0) {
-    snprintf(text, sizeof(text),
-             "XBOX connected=%d fresh=%d state=%s fault=%s rt=%d lt=%d x=%d lb=%d b=%d sent=%lu",
-             xboxInput.connected,
-             xboxInput.received && uint32_t(millis() - xboxInput.lastReportMs) < GamepadInput::TIMEOUT_MS,
-             stateName(xboxController.state), faultName(xboxController.fault),
-             xboxInput.raw.throttle, xboxInput.raw.brake, xboxInput.raw.steering,
-             xboxInput.raw.enable, xboxInput.raw.stop, (unsigned long)xboxSent);
+    sendXboxStatus(wifi);
+    return;
+  } else if (strcmp(line, "TELEMETRY 1") == 0 ||
+             strcmp(line, "TELEMETRY 0") == 0) {
+    (wifi ? wifiTelemetry : usbTelemetry) = line[10] == '1';
+    replyTo(wifi, "OK");
+    return;
   } else if (strcmp(line, "BRIDGE") == 0) {
     char network[180];
     formatWifiStatus(network, sizeof(network), millis());
@@ -150,5 +173,13 @@ void loop() {
     if (r == LINE_REJECTED) replyTo(false, "ERR USB_FRAME");
   }
   pollWifi(now, handleWifiCommand);
+  if (usbTelemetry && uint32_t(now - lastUsbTelemetryMs) >= 250) {
+    lastUsbTelemetryMs = now;
+    sendXboxStatus(false);
+  }
+  if (wifiTelemetry && uint32_t(now - lastWifiTelemetryMs) >= 250) {
+    lastWifiTelemetryMs = now;
+    sendXboxStatus(true);
+  }
   delay(1);
 }

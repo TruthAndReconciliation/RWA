@@ -10,6 +10,12 @@ void formatXboxHealth(char*, size_t) {}
 int main() {
   Wire.fail = true;
   setup();
+  Serial.rx = "XBOX\n";
+  loop();
+  assert(Serial.tx.find("packet=0,0,0,0 packet_valid=0") != std::string::npos);
+  Serial.rx = "TELEMETRY 1\n";
+  loop();
+  assert(usbTelemetry);
   network::send("25,0,50,0"); loop();
   assert(!isIMUReady() && !zeroIMU() && Serial1.tx == "25,0,50,0\n");
   network::send("0,1,0,1", 2);

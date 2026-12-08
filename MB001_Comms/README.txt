@@ -105,3 +105,12 @@ commands return ERR XBOX_ACTIVE. The hardware board must implement the matching
 UART receiver and latch E=1 until hardware reset. The restored rc-motorcycle
 manual USB firmware has no receiver yet. Keep actuator power disconnected during
 the controller and two-board bench tests.
+
+Xbox packet telemetry
+Send XBOX for a one-shot report or TELEMETRY 1 for reports every 250 ms on
+that input (USB or the current Wi-Fi client). TELEMETRY 0 stops them.
+packet=A,B,T,E is the most recent Xbox packet actually written to UART.
+packet_valid=0 means no Xbox packet has been written since startup, and
+packet_ms is its send timestamp. Use fresh=1 and advancing packet_ms to
+confirm live controller input; retained packet values are historical.
+The original MB001_Control sketch has a separate STATUS/TELEMETRY format.
