@@ -3,6 +3,9 @@
 #include <cassert>
 
 #include <WiFiUdp.h>
+void beginXbox(BenchController&, GamepadInput&) {}
+void pollXbox(uint32_t) {}
+void formatXboxHealth(char*, size_t) {}
 
 int main() {
   Wire.fail = true;

@@ -86,3 +86,22 @@ Example UDP bench sender (use the printed IP if mDNS is unavailable):
           time.sleep(0.02)
       s.sendto(b"BRIDGE", board)
       print(s.recvfrom(512)[0].decode())
+
+Xbox controller on the communications board
+Use the esp32_bluepad32 board package (4.1.0) to build MB001_Comms when pairing
+the model 1914 controller. Choose ESP32S3 Dev Module, 16 MB flash, OPI PSRAM,
+and USB CDC On Boot enabled for the native USB connection. The gamepad mapping
+comes from MB001_Control: hold LB after a neutral report to arm, RT is throttle,
+LT has brake priority, left stick X is steering, and B requests emergency.
+Send XBOX over USB or Wi-Fi to inspect the raw input and mapping state.
+
+While fresh gamepad reports arrive, the comms board sends one four-field UART
+packet every 20 ms. Steering is the mapped -100..100 request divided by two
+to degrees. Any positive mapped brake request becomes B=1. Releasing LB sends
+neutral packets. A fault sends E=1 packets until the comms board is reset.
+A disconnected or silent controller cannot continue sending nominal movement
+requests. While the controller supplies fresh input, direct USB/UDP four-field
+commands return ERR XBOX_ACTIVE. The hardware board must implement the matching
+UART receiver and latch E=1 until hardware reset. The restored rc-motorcycle
+manual USB firmware has no receiver yet. Keep actuator power disconnected during
+the controller and two-board bench tests.

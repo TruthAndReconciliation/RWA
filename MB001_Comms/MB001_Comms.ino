@@ -3,10 +3,41 @@
 #include "HardwareProtocol.h"
 #include "WifiLink.h"
 #include "imu_app.h"
+#include "Controller.h"
+#include "GamepadInput.h"
+#include "XboxBle.h"
 
 LineReader usbReader(MAX_COMMAND_LINE), controlReader(16);
 uint32_t sent = 0, rejected = 0, lastReport = 0;
 bool linkUp = false, fresh = false, emergency = false;
+BenchController xboxController;
+GamepadInput xboxInput;
+uint32_t lastXboxSend = 0, xboxSent = 0;
+bool xboxEmergency = false;
+const uint32_t XBOX_SEND_INTERVAL_MS = 20;
+
+void sendXboxCommand(uint32_t now) {
+  xboxController.tick(now);
+  bool current = xboxInput.connected && xboxInput.received &&
+                 uint32_t(now - xboxInput.lastReportMs) < GamepadInput::TIMEOUT_MS;
+  if (xboxController.state == FAULT) xboxEmergency = true;
+  if ((!current && !xboxEmergency) || uint32_t(now - lastXboxSend) < XBOX_SEND_INTERVAL_MS) return;
+  lastXboxSend = now;
+  HardwareCommand command{};
+  if (xboxEmergency) command.emergency = 1;
+  else if (xboxController.state == ARMED) {
+    command.angle = xboxController.target.steering / 2;
+    command.brake = xboxController.target.brake > 0 ? 1 : 0;
+    command.throttle = xboxController.target.throttle;
+  }
+  char packet[20];
+  size_t n = serializeCommand(command, packet, sizeof(packet));
+  if (n && Serial1.availableForWrite() >= int(n)) {
+    Serial1.write((const uint8_t*)packet, n);
+    ++sent;
+    ++xboxSent;
+  }
+}
 
 // Drain USB diagnostics in chunks so a full or disconnected console cannot stall sampling.
 char usbReply[400];
@@ -33,7 +64,15 @@ void replyTo(bool wifi, const char* text) {
 
 void handleCommand(const char* line, bool wifi) {
   char text[384];
-  if (strcmp(line, "BRIDGE") == 0) {
+  if (strcmp(line, "XBOX") == 0) {
+    snprintf(text, sizeof(text),
+             "XBOX connected=%d fresh=%d state=%s fault=%s rt=%d lt=%d x=%d lb=%d b=%d sent=%lu",
+             xboxInput.connected,
+             xboxInput.received && uint32_t(millis() - xboxInput.lastReportMs) < GamepadInput::TIMEOUT_MS,
+             stateName(xboxController.state), faultName(xboxController.fault),
+             xboxInput.raw.throttle, xboxInput.raw.brake, xboxInput.raw.steering,
+             xboxInput.raw.enable, xboxInput.raw.stop, (unsigned long)xboxSent);
+  } else if (strcmp(line, "BRIDGE") == 0) {
     char network[180];
     formatWifiStatus(network, sizeof(network), millis());
     snprintf(text, sizeof(text), "BRIDGE link=%s commands=%s latch=%s %s sent=%lu rejected=%lu usb_errors=%lu link_errors=%lu usb_dropped=%lu",
@@ -51,6 +90,12 @@ void handleCommand(const char* line, bool wifi) {
     replyTo(wifi, zeroIMU() ? "OK IMU_ZERO" : "ERR IMU_INVALID_OR_MOVING");
     return;
   } else {
+    if (xboxEmergency || (xboxInput.connected && xboxInput.received &&
+        uint32_t(millis() - xboxInput.lastReportMs) < GamepadInput::TIMEOUT_MS)) {
+      ++rejected;
+      replyTo(wifi, "ERR XBOX_ACTIVE");
+      return;
+    }
     HardwareCommand command;
     char packet[20];
     size_t n = parseCommand(line, command) ? serializeCommand(command, packet, sizeof(packet)) : 0;
@@ -72,11 +117,14 @@ void setup() {
   Serial.begin(115200);
   Serial1.setRxBufferSize(1024);
   Serial1.begin(LINK_BAUD, SERIAL_8N1, CommsPins::LINK_RX, CommsPins::LINK_TX);
+  beginXbox(xboxController, xboxInput);
   beginWifi();
   if (!setupIMU()) Serial.println("IMU initialization failed; check sensor and reset comms");
 }
 
 void loop() {
+  pollXbox(millis());
+  sendXboxCommand(millis());
   updateIMU();
   flushUsbReply();
   uint32_t now = millis();

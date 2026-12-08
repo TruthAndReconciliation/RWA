@@ -38,6 +38,19 @@ The baseline is commit `9ab624b`, the version documented in the original README 
 | Verification · `verification/comms_test.cpp`, `integration_test.cpp`, `imu_stubs/` | Tested the bridge's text filter, keepalive, framing and client gate. | Retains framing and client-gate checks, removes obsolete filter/keepalive tests and adds a simulated sketch-loop test with serial, I²C, Wi-Fi, UDP and mDNS stand-ins. |
 | Documentation · `README.md`, `MB001_Comms/README.txt` | Described the original two-sketch Xbox bench setup. | Documents the IMU, CSV protocol and receiver contract. The two-board procedure in the comms notes assumes a compatible bench receiver; the restored hardware project has no `bench` environment. |
 
+### Xbox input on the comms board
+
+The model 1914 controller pairs with the comms ESP32-S3 using the Bluepad32
+board package. Fresh reports send an `A,B,T,E` packet every 20 ms. The left stick
+steering request scales from −100…100 units to −50…50 degrees. LT becomes a
+binary brake request, RT supplies 0…100% throttle, and B or a controller fault
+sets emergency. LB still requires a neutral release before arming. Query
+`XBOX` on comms USB or Wi-Fi for controller state and raw inputs. Once emergency
+is set, the comms board sends E=1 until reset. Normal packets stop when reports
+go stale. A compatible receiver on the actuator board must latch E=1 and apply
+its own command timeout. The restored hardware firmware does not implement
+this receiver yet.
+
 ### Checking the updated comms board
 
 Copy `MB001_Comms/WifiSecrets.example.h` to the ignored `MB001_Comms/WifiSecrets.h` and enter the local network credentials. For the N16R8 comms module, build from the repository root:
@@ -54,7 +67,7 @@ The comms sketch compiled for ESP32-S3 and passed host tests with simulated devi
 cd verification
 test_config=$(mktemp -d)
 cp ../MB001_Comms/WifiSecrets.example.h "$test_config/WifiSecrets.h"
-c++ -std=c++17 -fsanitize=address,undefined -Iimu_stubs -I"$test_config" integration_test.cpp ../MB001_Comms/{BridgeLogic,WifiLink,HardwareProtocol,bno055,imu_math,imu_app}.cpp -o "$test_config/integration-test" && "$test_config/integration-test"
+c++ -std=c++17 -fsanitize=address,undefined -Iimu_stubs -I"$test_config" integration_test.cpp ../MB001_Comms/{BridgeLogic,WifiLink,HardwareProtocol,bno055,imu_math,imu_app,Controller,GamepadInput}.cpp -o "$test_config/integration-test" && "$test_config/integration-test"
 ```
 
 ## Original firmware reference
