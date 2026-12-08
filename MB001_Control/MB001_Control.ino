@@ -219,7 +219,13 @@ void setup() {
   Serial1.setTxBufferSize(1024);
   Serial1.begin(LINK_BAUD, SERIAL_8N1, Pins::LINK_RX, Pins::LINK_TX);
   beginXbox(controller, gamepad);
-  if (!setupIMU()) Serial.println("IMU initialization failed; send IMU_PROBE, then IMU_RETRY");
+  bool imuStarted = setupIMU();
+  if (!imuStarted) {
+    delay(1000);
+    imuStarted = setupIMU();
+  }
+  if (!imuStarted)
+    Serial.println("IMU initialization failed; send IMU_PROBE, then IMU_RETRY");
   // No wait for Serial: the controller runs with the monitor closed, too.
 }
 void loop() {

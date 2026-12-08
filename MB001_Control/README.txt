@@ -49,7 +49,9 @@ upright and still. Test B and check PACKET e=1 remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.
 Do not connect actuator power for these checks.
 
-If sample_ms stays 0 after reset, send IMU_PROBE while DISARMED. It reports
+The sketch tries sensor initialization again one second after an initial
+failure, before the controller begins running. If sample_ms stays 0 after
+reset, send IMU_PROBE while DISARMED. It reports
 I2C acknowledgement codes for addresses 0x28 and 0x29 (0 means detected).
 The driver expects 0x28. If 0x28 acknowledges, send IMU_RETRY to reinitialize
 and report success or failure without rebooting the ESP32. A retry can take
