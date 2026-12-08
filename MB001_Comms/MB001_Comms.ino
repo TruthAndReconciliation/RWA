@@ -32,7 +32,7 @@ void sendXboxCommand(uint32_t now) {
   if (xboxEmergency) command.emergency = 1;
   else if (xboxController.state == ARMED) {
     command.angle = xboxController.target.steering / 2;
-    command.brake = xboxController.target.brake;
+    command.brake = xboxController.target.brake > 0 ? 1 : 0;
     command.throttle = xboxController.target.throttle;
   }
   char packet[20];

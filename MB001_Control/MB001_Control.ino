@@ -15,9 +15,10 @@
 #include "XboxBle.h"
 #include "imu_app.h"
 #include "HardwareProtocol.h"
+#include "ControlLimits.h"
 #include <esp_system.h>
 
-const char FIRMWARE_VERSION[] = "0.6.5-xbox-imu-uart";
+const char FIRMWARE_VERSION[] = "0.6.6-xbox-imu-uart";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -39,8 +40,8 @@ void sendHardwareCommand(uint32_t now) {
   if (emergencyLatched) command.emergency = 1;
   else if (gamepad.connected && gamepad.received && controller.state == ARMED && isIMUReady()) {
     command.angle = controller.target.steering / 2;
-    command.brake = controller.target.brake;
-    command.throttle = controller.target.throttle;
+    command.brake = controller.target.brake > 0 ? 1 : 0;
+    command.throttle = limitedThrottle(controller.target.throttle);
   }
   char packet[20];
   size_t length = serializeCommand(command, packet, sizeof(packet));
@@ -75,11 +76,11 @@ void printStatus(Print& out) {
   const IMUData& imu = getIMUData();
   out.printf("STATUS version=%s mode=BENCH state=%s fault=%s uptime_ms=%lu "
              "requested_throttle=%d requested_brake=%d requested_steering=%d "
-             "outputs_applied=0 imu_valid=%d imu_zeroed=%d imu_profile_restored=%d lean=%.2f pitch=%.2f\n",
+             "outputs_applied=0 throttle_limit=%d imu_valid=%d imu_zeroed=%d imu_profile_restored=%d lean=%.2f pitch=%.2f\n",
              FIRMWARE_VERSION, stateName(controller.state), faultName(controller.fault),
              (unsigned long)millis(), controller.target.throttle,
              controller.target.brake, controller.target.steering,
-             imu.valid, imu.zeroed, wasIMUCalibrationRestored(), imu.valid ? imu.lean : NAN, imu.valid ? imu.pitch : NAN);
+             MAX_THROTTLE_PERCENT, imu.valid, imu.zeroed, wasIMUCalibrationRestored(), imu.valid ? imu.lean : NAN, imu.valid ? imu.pitch : NAN);
   out.printf("PACKET valid=%d a=%d b=%d t=%d e=%d sent=%lu last_ms=%lu\n",
              packetSent, lastPacket.angle, lastPacket.brake, lastPacket.throttle,
              lastPacket.emergency, (unsigned long)packetCount, (unsigned long)lastPacketMs);

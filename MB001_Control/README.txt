@@ -6,8 +6,10 @@ On Boot enabled when using the native USB port. Keep actuator power disconnected
 
 The Xbox 1914 pairs directly over BLE. It arms automatically after the first
 fresh report with neutral stick and released triggers once the IMU is valid.
-RT requests 0..100% throttle. LT requests
-braking from 0..100% and suppresses throttle. Left stick X requests steering. X latches
+RT requests 0..100% throttle. The UART output is capped at 25% by
+MAX_THROTTLE_PERCENT in ControlLimits.h. Set that constant to 100 and re-upload
+to remove the cap. LT requests braking and suppresses throttle. Left stick X
+requests steering. X latches
 emergency. Y requests an upright IMU zero on its next press. Hold the sensor
 stationary and truly upright when pressing Y. The USB IMU_ZERO command has
 the same effect. A refused zero prints ERR IMU_INVALID_OR_MOVING.
@@ -42,7 +44,9 @@ packet. A confirmed disconnect or X press latches E=1. PACKET a,b,t,e show what 
 actually sent; movement fields stay zero until a fresh neutral report arms the controller and the
 IMU is valid. TELEMETRY 0 stops periodic output.
 The packet is A,B,T,E followed by newline. A is steering [-50,50] degrees,
-B is brake percentage [0,100], T is throttle [0,100], E is emergency. This board sends a
+B is binary brake [0,1] (any LT request becomes 1), T is throttle [0,100],
+E is emergency. STATUS throttle_limit shows the active cap; GAMEPAD
+mapped_throttle is uncapped and PACKET t is capped. This board sends a
 packet every 20 ms while the Xbox remains connected. USB DISARM disarms and sends a
 neutral packet. Reset the board to allow automatic arming again. A fault sends E=1 until board reset. The separate actuator board
 must independently validate frames, time out stale input, and latch E=1 until
@@ -56,7 +60,7 @@ and Xbox steering alone determines A. Physical calibration, timing, fault
 behavior and steering sign still need bench verification.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.6.5-xbox-imu-uart. Send STATUS, pair the controller, and verify live
+0.6.6-xbox-imu-uart. Send STATUS, pair the controller, and verify live
 GAMEPAD, imu_valid, lean/pitch and PACKET values. Use IMU_ZERO or press Y while
 upright and still. Test X and check PACKET e=1 remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.
