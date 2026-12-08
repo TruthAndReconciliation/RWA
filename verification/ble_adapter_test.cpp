@@ -8,6 +8,7 @@ uint32_t millis() { return 100; }
 int main() {
   BenchController c;
   GamepadInput input;
+  input.setImuReady(true);
   beginXbox(c,input);
   Controller pad;
   BP32.connect(&pad); // Device class is not known yet.
@@ -15,7 +16,7 @@ int main() {
   pollXbox(0); assert(!input.connected);
   pad.gamepad=true; pad.data=true; BP32.updated=true;
   pollXbox(100); assert(input.connected && input.received && input.ready);
-  assert(c.state==DISARMED); // First report does not automatically arm.
+  assert(c.state==ARMED); // First fresh neutral report arms automatically.
   Controller second; BP32.connect(&second); assert(second.rejected);
   BP32.disconnect(&pad); assert(!input.connected);
   Controller wrongVendor; wrongVendor.properties.vendor_id=1;

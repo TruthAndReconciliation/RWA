@@ -6,9 +6,8 @@ struct GamepadSample {
   int throttle = 0; // RT: 0..1023
   int brake = 0;    // LT: 0..1023
   int steering = 0; // Left stick X: -511..512
-  bool enable = false; // X, press to toggle arming
-  bool stop = false;
-  bool zero = false; // Y requests upright reference   // B, latched until USB CLEAR_FAULT
+  bool stop = false; // B requests a latched emergency stop
+  bool zero = false; // Y requests upright reference
 };
 
 class GamepadInput {
@@ -17,7 +16,8 @@ class GamepadInput {
   bool connected = false;
   bool received = false;
   bool ready = false;
-  bool buttonWasDown = false;
+  bool autoArmAllowed = true;
+  bool imuReady = false;
   uint32_t lastReportMs = 0;
   GamepadSample raw;
   void connect(BenchController& controller);
@@ -25,5 +25,6 @@ class GamepadInput {
   void tick(BenchController& controller, uint32_t now);
   void report(BenchController& controller, const GamepadSample& sample, uint32_t now);
   Targets mappedTargets() const;
-  void inhibit() { ready = false; }
+  void setImuReady(bool value) { imuReady = value; }
+  void inhibit() { autoArmAllowed = false; ready = false; }
 };
