@@ -6,7 +6,7 @@ struct GamepadSample {
   int throttle = 0; // RT: 0..1023
   int brake = 0;    // LT: 0..1023
   int steering = 0; // Left stick X: -511..512
-  bool enable = false; // LB, held to drive
+  bool enable = false; // X, press to toggle arming
   bool stop = false;
   bool zero = false; // Y requests upright reference   // B, latched until USB CLEAR_FAULT
 };
@@ -17,6 +17,7 @@ class GamepadInput {
   bool connected = false;
   bool received = false;
   bool ready = false;
+  bool buttonWasDown = false;
   uint32_t lastReportMs = 0;
   GamepadSample raw;
   void connect(BenchController& controller);

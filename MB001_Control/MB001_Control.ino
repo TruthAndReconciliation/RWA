@@ -1,6 +1,6 @@
 /*
   MB001 control board. ESP32-S3-N16R8. USB uploads only.
-  Holding LB enables BENCH logic only. No motor outputs.
+  X toggles BENCH arming. No motor outputs.
   Targets are requests, NOT measured/applied motor positions.
   Defaults: throttle 0%, brake 0% (released), steering 0 (-100..100 units).
   STOP/timeout reset stored requests; they are NOT a physical brake or
@@ -91,7 +91,7 @@ void printStatus(Print& out) {
              imu.rates.x, imu.rates.y, imu.rates.z,
              imu.gyroCal, imu.accelCal, imu.status, imu.error, (unsigned long)imu.timestamp);
   Targets mapped = gamepad.mappedTargets();
-  out.printf("GAMEPAD connected=%d ready=%d fresh=%d raw_rt=%d raw_lt=%d raw_x=%d lb=%d b=%d mapped_angle=%d mapped_brake=%d mapped_throttle=%d\n",
+  out.printf("GAMEPAD connected=%d ready=%d fresh=%d raw_rt=%d raw_lt=%d raw_x=%d x=%d b=%d mapped_angle=%d mapped_brake=%d mapped_throttle=%d\n",
              gamepad.connected, gamepad.ready,
              gamepad.received && uint32_t(millis()-gamepad.lastReportMs) < GamepadInput::TIMEOUT_MS,
              gamepad.raw.throttle, gamepad.raw.brake, gamepad.raw.steering,
@@ -168,8 +168,8 @@ void processCommand(CommandPort& port, char* line) {
   switch (command.kind) {
     case CMD_HELP:
       out.println("HELP VERSION PING STATUS HEALTH IMU_DIAG IMU_PROBE IMU_RETRY IMU_RETRY_RAW IMU_ZERO IMU_SAVE DISARM STOP CLEAR_FAULT TELEMETRY 0|1");
-      out.println("XBOX: RT throttle, LT brake priority, left X steer, hold LB enable, B stop.");
-      out.println("Neutral + LB released required before enabling. Motor outputs DISABLED.");
+      out.println("XBOX: RT throttle, LT brake priority, left stick steer, press X to arm/disarm, B stop.");
+      out.println("Neutral stick and triggers required when arming. Motor outputs DISABLED.");
       return;
     case CMD_VERSION: out.println(FIRMWARE_VERSION); return;
     case CMD_PING: out.println("PONG"); return;

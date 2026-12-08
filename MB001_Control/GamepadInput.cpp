@@ -28,13 +28,13 @@ Targets GamepadInput::mappedTargets() const { return mapSample(raw); }
 
 void GamepadInput::connect(BenchController& controller) {
   controller.disarm();
-  connected = true; received = false; ready = false;
+  connected = true; received = false; ready = false; buttonWasDown = false;
   raw = GamepadSample();
 }
 void GamepadInput::disconnect(BenchController& controller) {
   if (controller.state == ARMED) controller.trip(GAMEPAD_DISCONNECTED);
   else controller.disarm();
-  connected = false; received = false; ready = false;
+  connected = false; received = false; ready = false; buttonWasDown = false;
   raw = GamepadSample();
 }
 void GamepadInput::tick(BenchController& controller, uint32_t now) {
@@ -49,21 +49,25 @@ void GamepadInput::report(BenchController& controller, const GamepadSample& samp
   if (!connected) return;
   tick(controller, now); // A late report must not hide an expired deadline.
   received = true; lastReportMs = now; raw = sample;
+  bool pressed = sample.enable && !buttonWasDown;
+  buttonWasDown = sample.enable;
   if (sample.stop) { controller.trip(USER_STOP); ready = false; return; }
   if (controller.state == FAULT) { ready = false; return; }
   bool neutral = sample.throttle >= 0 && sample.throttle <= 30 &&
                  sample.brake >= 0 && sample.brake <= 30 &&
                  sample.steering >= -50 && sample.steering <= 50;
-  if (!sample.enable) {
-    controller.disarm();
-    ready = neutral;
-    return;
-  }
-  if (controller.state != ARMED) {
+  if (!sample.enable) ready = true;
+  if (pressed) {
+    if (controller.state == ARMED) {
+      controller.disarm();
+      ready = false;
+      return;
+    }
     bool mayArm = ready && neutral;
-    ready = false; // A failed attempt requires releasing LB again.
+    ready = false;
     if (!mayArm || !controller.arm(now)) return;
   }
+  if (controller.state != ARMED) return;
   Targets mapped = mapSample(sample);
   controller.setTargets(mapped.throttle, mapped.brake, mapped.steering, now);
 }

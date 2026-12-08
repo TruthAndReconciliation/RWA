@@ -7,7 +7,8 @@ BNO055 ESP32-S3. It now reads the BNO055 on GPIO8/9 and sends validated
 `A,B,T,E\n` requests from Xbox input over Serial1 TX17. Y sets upright zero
 when sensor data is calibrated and stationary. IMU_SAVE stores a calibrated
 BNO055 profile in NVS and the sketch restores it at boot. STATUS and TELEMETRY 1 report
-live IMU data and the last packet written. A fault latches E=1 until reset.
+live IMU data and the last packet written. Press X once with neutral stick and
+triggers to arm, then press X again to disarm. A fault latches E=1 until reset.
 See [control board setup](MB001_Control/README.txt). The separate actuator
 firmware still needs a compatible UART receiver. Lean feedback is measured;
 PID correction is not active yet. The older Wi-Fi and IMU design below is
