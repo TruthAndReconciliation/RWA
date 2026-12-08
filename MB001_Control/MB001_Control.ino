@@ -19,10 +19,11 @@
 #include "LeanPid.h"
 #include "PidTuning.h"
 #include "SteeringMix.h"
+#include "FeatureConfig.h"
 #include <esp_system.h>
 #include <math.h>
 
-const char FIRMWARE_VERSION[] = "0.8.0-pid-steering";
+const char FIRMWARE_VERSION[] = "0.8.1-brake-link-bench";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -38,7 +39,7 @@ const uint32_t PACKET_INTERVAL_MS = 20;
 
 bool pidActive() {
   const IMUData& imu = getIMUData();
-  return controller.state == ARMED && imu.valid && imu.zeroed && leanPid.hasSample();
+  return ENABLE_PID && ENABLE_IMU && controller.state == ARMED && imu.valid && imu.zeroed && leanPid.hasSample();
 }
 
 bool zeroForControl() {
@@ -54,7 +55,8 @@ void sendHardwareCommand(uint32_t now) {
 
   HardwareCommand command{};
   if (emergencyLatched) command.emergency = 1;
-  else if (gamepad.connected && gamepad.received && controller.state == ARMED && isIMUReady()) {
+  else if (gamepad.connected && gamepad.received && controller.state == ARMED &&
+           (!ENABLE_IMU || isIMUReady())) {
     command.angle = limitedSteering(controller.target.steering / 2,
                                     leanPid.correctionDeg(), pidActive());
     command.brake = controller.target.brake > 0 ? 1 : 0;
@@ -93,11 +95,11 @@ void printStatus(Print& out) {
   const IMUData& imu = getIMUData();
   out.printf("STATUS version=%s mode=BENCH state=%s fault=%s uptime_ms=%lu "
              "requested_throttle=%d requested_brake=%d requested_steering=%d "
-             "outputs_applied=0 throttle_limit=%d steering_limit=%d imu_valid=%d imu_zeroed=%d imu_profile_restored=%d lean=%.2f pitch=%.2f\n",
+             "outputs_applied=0 throttle_limit=%d steering_limit=%d imu_enabled=%d pid_enabled=%d imu_valid=%d imu_zeroed=%d imu_profile_restored=%d lean=%.2f pitch=%.2f\n",
              FIRMWARE_VERSION, stateName(controller.state), faultName(controller.fault),
              (unsigned long)millis(), controller.target.throttle,
              controller.target.brake, controller.target.steering,
-             MAX_THROTTLE_PERCENT, MAX_STEERING_DEG, imu.valid, imu.zeroed, wasIMUCalibrationRestored(), imu.valid ? imu.lean : NAN, imu.valid ? imu.pitch : NAN);
+             MAX_THROTTLE_PERCENT, MAX_STEERING_DEG, ENABLE_IMU, ENABLE_PID, imu.valid, imu.zeroed, wasIMUCalibrationRestored(), imu.valid ? imu.lean : NAN, imu.valid ? imu.pitch : NAN);
   out.printf("PACKET valid=%d a=%d b=%d t=%d e=%d sent=%lu last_ms=%lu\n",
              packetSent, lastPacket.angle, lastPacket.brake, lastPacket.throttle,
              lastPacket.emergency, (unsigned long)packetCount, (unsigned long)lastPacketMs);
@@ -155,6 +157,10 @@ void reject(Print& out, const char* reason) {
 void processCommand(CommandPort& port, char* line) {
   Print& out = *port.stream; // replies go back where the command came from
   Command command;
+  if (!ENABLE_IMU && strncmp(line, "IMU_", 4) == 0) {
+    out.println("ERR IMU_DISABLED_IN_FEATURE_CONFIG");
+    return;
+  }
   if (strcmp(line, "IMU_DIAG") == 0) {
     char diagnostic[180];
     if (controller.state != DISARMED) out.println("ERR DISARM_BEFORE_IMU_DIAG");
@@ -260,13 +266,15 @@ void setup() {
   Serial1.setTxBufferSize(1024);
   Serial1.begin(LINK_BAUD, SERIAL_8N1, Pins::LINK_RX, Pins::LINK_TX);
   beginXbox(controller, gamepad);
-  bool imuStarted = setupIMU();
-  if (!imuStarted) {
-    delay(1000);
-    imuStarted = setupIMU();
+  if (ENABLE_IMU) {
+    bool imuStarted = setupIMU();
+    if (!imuStarted) {
+      delay(1000);
+      imuStarted = setupIMU();
+    }
+    if (!imuStarted)
+      Serial.println("IMU initialization failed; send IMU_PROBE, then IMU_RETRY");
   }
-  if (!imuStarted)
-    Serial.println("IMU initialization failed; send IMU_PROBE, then IMU_RETRY");
   // No wait for Serial: the controller runs with the monitor closed, too.
 }
 void loop() {
@@ -274,11 +282,11 @@ void loop() {
   readPort(usbPort);
 
   uint32_t now = millis();
-  gamepad.setImuReady(isIMUReady());
+  gamepad.setImuReady(!ENABLE_IMU || isIMUReady());
   pollXbox(now);
-  updateIMU();
+  if (ENABLE_IMU) updateIMU();
   const IMUData& pidImu = getIMUData();
-  if (pidImu.valid && pidImu.zeroed)
+  if (ENABLE_IMU && ENABLE_PID && pidImu.valid && pidImu.zeroed)
     leanPid.update(0.0f, pidImu.lean, pidImu.rates.x, pidImu.timestamp);
   else leanPid.reset();
   bool zeroButton = gamepad.connected && gamepad.received && gamepad.raw.zero;
@@ -287,7 +295,7 @@ void loop() {
   }
   lastZeroButton = zeroButton;
   now = millis(); controller.tick(now);
-  if (controller.state == ARMED && !isIMUReady()) controller.trip(IMU_INVALID);
+  if (ENABLE_IMU && controller.state == ARMED && !isIMUReady()) controller.trip(IMU_INVALID);
   sendHardwareCommand(now);
   // This board reports requests; the separate actuator board owns outputs.
   sendTelemetry(usbPort, now);

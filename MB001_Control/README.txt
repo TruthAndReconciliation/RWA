@@ -1,11 +1,23 @@
 MB001 CONTROL BOARD — Xbox Bluetooth and BNO055 bench firmware
 
+CURRENT BRAKE/LINK BENCH BUILD (0.8.1-brake-link-bench): FeatureConfig.h
+sets ENABLE_IMU=false and ENABLE_PID=false. The BNO055 may be unplugged.
+The controller arms after a neutral Xbox report without waiting for the IMU.
+LT still sends B=1 with T=0 and E=0; PID never modifies A. The 25% throttle
+cap and +/-20 degree steering cap still apply. X, a confirmed Xbox disconnect,
+or another latched control fault still sends E=1. STATUS reports imu_enabled=0
+and pid_enabled=0; IMU commands return ERR IMU_DISABLED_IN_FEATURE_CONFIG.
+To restore IMU/PID later, change both switches to true, reconnect the sensor,
+and validate its steering direction with actuator power disconnected. The
+IMU and PID sections below describe that later configuration.
+
 Open MB001_Control.ino in Arduino IDE using esp32_bluepad32 4.1.0.
 For the project's N16R8 module choose 16 MB flash, OPI PSRAM, and USB CDC
 On Boot enabled when using the native USB port. Keep actuator power disconnected.
 
 The Xbox 1914 pairs directly over BLE. It arms automatically after the first
-fresh report with neutral stick and released triggers once the IMU is valid.
+fresh report with neutral stick and released triggers. With ENABLE_IMU=true,
+arming also requires a valid IMU.
 RT requests 0..100% throttle. The UART output is capped at 25% by
 MAX_THROTTLE_PERCENT in ControlLimits.h. Set that constant to 100 and re-upload
 to remove the cap. LT requests braking and suppresses throttle. Left stick X
@@ -32,7 +44,7 @@ valid stationary IMU and DISARMED state. A flash erase, module replacement,
 or changed mounting requires calibration and a new save. The upright Y
 reference is still set separately after each boot.
 A failed read or sample older than 50 ms invalidates IMU data and zero.
-If the IMU becomes invalid while armed, the board latches IMU_INVALID.
+When ENABLE_IMU=true, an invalid IMU while armed latches IMU_INVALID.
 
 STATUS and TELEMETRY 1 show gamepad requests, current IMU health and the last
 four-field packet actually written on UART. GAMEPAD mapped_angle,
@@ -43,8 +55,8 @@ between reports since connection. Bluepad32 may stop sending reports while a
 control is held in one place. The board keeps the last request while the
 controller remains connected; GAMEPAD fresh=0 can coexist with an active
 packet. A confirmed disconnect or X press latches E=1. PACKET a,b,t,e show what was
-actually sent; movement fields stay zero until a fresh neutral report arms the controller and the
-IMU is valid. TELEMETRY 0 stops periodic output.
+actually sent; movement fields stay zero until a fresh neutral report arms the controller
+(and, when enabled, the IMU is valid). TELEMETRY 0 stops periodic output.
 The packet is A,B,T,E followed by newline. A is steering [-20,20] degrees,
 B is binary brake [0,1] (any LT request becomes 1), T is throttle [0,100],
 E is emergency. STATUS throttle_limit shows the active cap; GAMEPAD
@@ -68,9 +80,11 @@ supported motorcycle before applying power. Reversing the correction requires
 changing PID_STEERING_SIGN to -1 and re-uploading.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.8.0-pid-steering. Send STATUS, pair the controller, and verify live
-GAMEPAD, imu_valid, lean/pitch, PID and PACKET values. Use IMU_ZERO or press Y while
-upright and still. Test X and check PACKET e=1 remains until reset. With the
+0.8.1-brake-link-bench. Send STATUS, pair the controller, and verify live
+GAMEPAD and PACKET values. In the current bench configuration, expect PID
+applied=0, imu_enabled=0, and pid_enabled=0. Press LT and verify PACKET
+b=1 t=0 e=0; release LT and verify b=0. Test X and check PACKET e=1
+remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.
 Do not connect actuator power for these checks.
 
