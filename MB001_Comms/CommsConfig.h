@@ -4,9 +4,9 @@
 // ---------------------------------------------------------------------------
 // UART link to the control board (uses Serial1).
 // GPIO numbers are the printed board labels. The control board reserves the
-// same two numbers, so the wires cross over:
+// following pins:
 //   comms GPIO17 (TX)  ->  control GPIO18 (RX)
-//   comms GPIO18 (RX)  <-  control GPIO17 (TX)
+//   comms GPIO18 (RX)  <-  control GPIO21 (TX)
 //   comms GND          --  control GND   (required: shared ground)
 // Both boards are 3.3 V logic, so no level shifter is needed between them.
 // ---------------------------------------------------------------------------

@@ -20,7 +20,12 @@ FeedResult LineReader::reject() {
 
 FeedResult LineReader::feed(char c, uint32_t now) {
   lastByteMs = now;
-  if (c == '\r') return LINE_NOT_READY; // allow Windows "\r\n" endings
+  if (c != '\n' && trailingCR) {
+    trailingCR = false;
+    return reject();
+  }
+  trailingCR = c == '\r' && !discarding;
+  if (trailingCR) return LINE_NOT_READY;
 
   if (c == '\n') {
     // End of line: hand it over unless it was bad or empty.
@@ -43,29 +48,10 @@ FeedResult LineReader::feed(char c, uint32_t now) {
 
 bool LineReader::expire(uint32_t now) {
   // Unsigned subtraction still works when millis() rolls over.
-  if (length > 0 && uint32_t(now - lastByteMs) >= PARTIAL_TIMEOUT_MS) {
+  if ((length > 0 || trailingCR) && !discarding && uint32_t(now - lastByteMs) >= PARTIAL_TIMEOUT_MS) {
     reject(); // drop the partial line and skip to the next newline
     return true;
   }
-  return false;
-}
-
-// -------------------------- isForwardableCommand --------------------------
-
-bool isForwardableCommand(const char* line) {
-  // Commands the control board accepts (MB001_Control/Protocol.cpp).
-  const char* known[] = {"HELP", "VERSION", "PING", "STATUS", "HEALTH",
-                         "DISARM", "STOP", "CLEAR_FAULT", "TELEMETRY"};
-
-  // Find the length of the first word (stops at a space or tab).
-  size_t wordLength = strcspn(line, " \t");
-  if (wordLength == 0) return false;
-
-  for (const char* name : known) {
-    if (strlen(name) == wordLength && strncmp(line, name, wordLength) == 0)
-      return true;
-  }
-  // The control board still checks the arguments itself.
   return false;
 }
 
@@ -86,30 +72,4 @@ bool ClientGate::accept(uint32_t senderIp, uint16_t senderPort, uint32_t now) {
   port = senderPort;
   lastPacketMs = now;
   return true;
-}
-
-// ------------------------------ LinkMonitor -------------------------------
-
-bool LinkMonitor::shouldSendPing(uint32_t now) {
-  bool quiet = uint32_t(now - lastHeardMs) >= KEEPALIVE_MS;
-  bool pingedRecently = uint32_t(now - lastPingMs) < KEEPALIVE_MS;
-  if (!quiet || pingedRecently) return false;
-  lastPingMs = now;
-  pingPending = true;
-  return true;
-}
-
-bool LinkMonitor::onLine(const char* line, uint32_t now) {
-  heardAnything = true;
-  lastHeardMs = now;
-  // The first PONG after our own keepalive PING belongs to us.
-  if (pingPending && strcmp(line, "PONG") == 0) {
-    pingPending = false;
-    return false;
-  }
-  return true;
-}
-
-bool LinkMonitor::isUp(uint32_t now) const {
-  return heardAnything && uint32_t(now - lastHeardMs) < TIMEOUT_MS;
 }

@@ -56,20 +56,6 @@ static void testLineReader() {
   assert(feedAll(clamped, status, 0) == LINE_REJECTED);
 }
 
-static void testCommandFilter() {
-  assert(isForwardableCommand("PING"));
-  assert(isForwardableCommand("TELEMETRY 1"));
-  assert(isForwardableCommand("CLEAR_FAULT"));
-  assert(isForwardableCommand("STOP\tEXTRA")); // control board rejects the extra word
-  assert(!isForwardableCommand(""));
-  assert(!isForwardableCommand(" PING"));
-  assert(!isForwardableCommand("PINGX"));
-  assert(!isForwardableCommand("PIN"));
-  assert(!isForwardableCommand("ping")); // commands are uppercase
-  assert(!isForwardableCommand("ARM"));  // movement over Wi-Fi not supported yet
-  assert(!isForwardableCommand("BRIDGE")); // handled by the comms board itself
-}
-
 static void testClientGate() {
   ClientGate g;
   assert(!g.isFresh(0));
@@ -85,31 +71,9 @@ static void testClientGate() {
   assert(g.isFresh(500) && !g.isFresh(990));
 }
 
-static void testLinkMonitor() {
-  LinkMonitor m;
-  assert(!m.isUp(0));
-  assert(!m.shouldSendPing(500));
-  assert(m.shouldSendPing(1000));       // quiet since boot: ping
-  assert(!m.shouldSendPing(1500));      // not again so soon
-  assert(!m.onLine("PONG", 1600));      // our own PONG is swallowed
-  assert(m.isUp(1600));
-  assert(m.onLine("PONG", 1700));       // a second PONG belongs to someone else
-  assert(m.onLine("STATUS version=x", 1800));
-  assert(!m.shouldSendPing(2700));      // heard from it recently
-  assert(m.shouldSendPing(2800));
-  assert(m.isUp(4299) && !m.isUp(4300)); // 2500 ms with nothing heard
-  assert(m.shouldSendPing(3800));       // keeps retrying while down
-  // A user's PONG arriving while our ping is pending is swallowed once,
-  // which is harmless because it carries no information.
-  assert(!m.onLine("PONG", 3900));
-  assert(m.onLine("PONG", 3901));
-}
-
 int main() {
   testLineReader();
-  testCommandFilter();
   testClientGate();
-  testLinkMonitor();
-  puts("PASS: comms line reader, command filter, single Wi-Fi client gate, link keepalive and rollover");
+  puts("PASS: comms line reader, single Wi-Fi client gate and rollover");
   return 0;
 }

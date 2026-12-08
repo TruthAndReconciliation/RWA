@@ -27,7 +27,7 @@ void beginWifi() {
   WiFi.setHostname(HOSTNAME);
   WiFi.setAutoReconnect(true);  // keep retrying if the network drops
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.printf("WIFI connecting to \"%s\"...\n", WIFI_SSID);
+  Serial.println("WIFI connecting");
 }
 
 // Reply straight to whoever sent the current packet (used for refusals).
@@ -42,7 +42,7 @@ static void replyToSender(const char* line) {
 static void updateConnection() {
   bool connected = WiFi.status() == WL_CONNECTED;
   if (connected && !udpRunning) {
-    udp.begin(UDP_PORT);
+    if (!udp.begin(UDP_PORT)) return;
     MDNS.begin(HOSTNAME);
     udpRunning = true;
     Serial.printf("WIFI connected ip=%s udp_port=%u hostname=%s.local\n",
@@ -76,11 +76,13 @@ void pollWifi(uint32_t now, void (*onLine)(const char* line)) {
     if (!gate.accept(senderIp, udp.remotePort(), now)) {
       packetsRejected++;
       replyToSender("ERR BRIDGE_BUSY");
-      continue; // the next parsePacket() discards this packet
+      udp.flush();
+      continue;
     }
     if (size > MAX_PACKET) {
       packetsRejected++;
       replyToSender("ERR BRIDGE_PACKET_TOO_LONG");
+      udp.flush();
       continue;
     }
 
@@ -91,7 +93,7 @@ void pollWifi(uint32_t now, void (*onLine)(const char* line)) {
       if (result == LINE_READY) onLine(packetReader.line());
       else if (result == LINE_REJECTED) sendToWifiClient("ERR BRIDGE_BAD_LINE");
     }
-    // The end of a packet also ends a line, so "PING" works without "\n".
+    // The end of a packet also ends a line, so "IMU" works without "\n".
     if (packetReader.feed('\n', now) == LINE_READY) onLine(packetReader.line());
   }
 }

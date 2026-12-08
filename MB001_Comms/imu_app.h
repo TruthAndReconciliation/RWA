@@ -1,0 +1,16 @@
+#pragma once
+#include "bno055.h"
+
+struct IMUData {
+  BNO055Vector gravity, acceleration, rates;
+  float lean = 0, pitch = 0;
+  int gyroCal = 0, accelCal = 0, status = -1, error = -1;
+  bool valid = false, zeroed = false;
+  uint32_t timestamp = 0;  // millis at last complete read
+};
+
+bool setupIMU();
+void updateIMU();
+bool isIMUReady();
+bool zeroIMU();
+const IMUData& getIMUData();
