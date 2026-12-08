@@ -55,13 +55,18 @@ hardware reset. The restored rc-motorcycle firmware lacks that UART receiver.
 Serial1 TX GPIO17 is the outgoing packet pin; Serial1 RX GPIO18 is reserved.
 Connect TX17 to the actuator board's UART RX and share ground. Check actuator
 board pin assignments before wiring. No actuator drivers are initialized here.
-No PID steering correction is active. Lean and pitch are measured for telemetry,
-and Xbox steering alone determines A. Physical calibration, timing, fault
-behavior and steering sign still need bench verification.
+The PID line is telemetry only. It computes a proposed correction toward zero
+lean from IMU lean and gyro X, then shows candidate_a = mapped left-stick A plus
+that correction, clamped to [-50,50]. The correction is limited to +/-10 degrees.
+Tune Kp, Ki and Kd in PidTuning.h after checking the IMU axis and steering sign.
+PID applied=0 means PACKET a still comes only from the Xbox left stick.
+reference_zeroed=0 means the upright reference has not been set; interpret
+target_lean=0 and candidate_a cautiously until IMU_ZERO succeeds. These default
+gains are bench examples, not motorcycle tuning.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.6.6-xbox-imu-uart. Send STATUS, pair the controller, and verify live
-GAMEPAD, imu_valid, lean/pitch and PACKET values. Use IMU_ZERO or press Y while
+0.7.0-pid-telemetry. Send STATUS, pair the controller, and verify live
+GAMEPAD, imu_valid, lean/pitch, PID and PACKET values. Use IMU_ZERO or press Y while
 upright and still. Test X and check PACKET e=1 remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.
 Do not connect actuator power for these checks.

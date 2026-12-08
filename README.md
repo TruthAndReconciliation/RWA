@@ -18,8 +18,10 @@ The UART brake field is binary (0 or 1). The control board caps outgoing
 throttle at 25% by default; change MAX_THROTTLE_PERCENT in
 `MB001_Control/ControlLimits.h` to 100 and re-upload to remove the cap.
 See [control board setup](MB001_Control/README.txt). The separate actuator
-firmware still needs a compatible UART receiver. Lean feedback is measured;
-PID correction is not active yet. The older Wi-Fi and IMU design below is
+firmware still needs a compatible UART receiver. A lean PID now reports a
+proposed steering correction and candidate A in telemetry. It does not change
+the UART A packet. The gains and steering sign need bench tuning before use.
+The older Wi-Fi and IMU design below is
 retained as historical branch context.
 
 ## Current firmware on this branch

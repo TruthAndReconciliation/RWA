@@ -16,14 +16,18 @@
 #include "imu_app.h"
 #include "HardwareProtocol.h"
 #include "ControlLimits.h"
+#include "LeanPid.h"
+#include "PidTuning.h"
 #include <esp_system.h>
+#include <math.h>
 
-const char FIRMWARE_VERSION[] = "0.6.6-xbox-imu-uart";
+const char FIRMWARE_VERSION[] = "0.7.0-pid-telemetry";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
 BenchController controller;
 GamepadInput gamepad;
+LeanPid leanPid(PID_GAINS);
 uint32_t rejectedCommands = 0;
 uint32_t frameErrors = 0;
 uint32_t lastPacketMs = 0, packetCount = 0;
@@ -99,6 +103,15 @@ void printStatus(Print& out) {
              gamepad.raw.throttle, gamepad.raw.brake, gamepad.raw.steering,
              gamepad.raw.stop,
              mapped.steering / 2, mapped.brake, mapped.throttle);
+  int candidate = mapped.steering / 2 + int(roundf(leanPid.correctionDeg()));
+  if (candidate < -50) candidate = -50;
+  if (candidate > 50) candidate = 50;
+  out.printf("PID available=%d applied=0 reference_zeroed=%d target_lean=0.00 lean=%.2f gyro_x=%.2f kp=%.3f ki=%.3f kd=%.3f error=%.2f p=%.2f i=%.2f d=%.2f correction=%.2f candidate_a=%d\n",
+             imu.valid && leanPid.hasSample(), imu.zeroed,
+             imu.valid ? imu.lean : NAN, imu.valid ? imu.rates.x : NAN,
+             PID_GAINS.kp, PID_GAINS.ki, PID_GAINS.kd,
+             leanPid.errorDeg(), leanPid.pDeg(), leanPid.iDeg(), leanPid.dDeg(),
+             leanPid.correctionDeg(), candidate);
 }
 void printHealth(Print& out) {
   out.printf("HEALTH heap_free=%lu heap_min=%lu psram_total=%lu psram_free=%lu "
@@ -225,7 +238,7 @@ void sendTelemetry(CommandPort& port, uint32_t now) {
   if (!port.telemetry || uint32_t(now - port.lastTelemetryMs) < TELEMETRY_INTERVAL_MS) return;
   port.lastTelemetryMs = now;
   // Drop periodic reports when congested instead of accumulating a backlog.
-  if (port.stream->availableForWrite() >= 512) printStatus(*port.stream);
+  if (port.stream->availableForWrite() >= 900) printStatus(*port.stream);
 }
 void setup() {
   Serial.setTxBufferSize(1024);
@@ -252,6 +265,9 @@ void loop() {
   gamepad.setImuReady(isIMUReady());
   pollXbox(now);
   updateIMU();
+  const IMUData& pidImu = getIMUData();
+  if (pidImu.valid) leanPid.update(0.0f, pidImu.lean, pidImu.rates.x, pidImu.timestamp);
+  else leanPid.reset();
   bool zeroButton = gamepad.connected && gamepad.received && gamepad.raw.zero;
   if (zeroButton && !lastZeroButton) {
     Serial.println(zeroIMU() ? "OK IMU_ZERO" : "ERR IMU_INVALID_OR_MOVING");
