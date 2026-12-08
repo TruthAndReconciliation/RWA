@@ -18,15 +18,17 @@ int main() {
   assert(c.target.brake == 100 && c.target.throttle == 0 && c.target.steering == 100);
   Targets mapped = p.mappedTargets();
   assert(mapped.brake == 100 && mapped.throttle == 0 && mapped.steering == 100);
-  p.tick(c, 503); assert(c.state == DISARMED && c.fault == NO_FAULT);
-  assert(c.target.throttle == 0 && c.target.brake == 0 && c.target.steering == 0);
-  p.report(c, s, 504);
-  assert(p.lastGapMs == 501 && p.maxGapMs == 501);
-  assert(c.state == DISARMED); // Held controls cannot rearm after a report gap.
-  p.inhibit(); s = GamepadSample(); p.report(c, s, 504);
+  for (uint32_t t = 103; t < 3003; t += 100) {
+    c.tick(t); p.tick(c, t);
+    assert(c.state == ARMED && c.target.brake == 100 && c.target.steering == 100);
+  }
+  p.report(c, s, 3004);
+  assert(p.lastGapMs == 3001 && p.maxGapMs == 3001);
+  assert(c.state == ARMED); // Held controls persist across a report gap.
+  c.disarm(); p.inhibit(); s = GamepadSample(); p.report(c, s, 3005);
   assert(c.state == DISARMED); // USB DISARM prevents automatic rearming.
   p.disconnect(c); assert(c.state == FAULT && c.fault == GAMEPAD_DISCONNECTED);
-  c.clearFault(); p.connect(c); p.report(c, s, 505);
+  c.clearFault(); p.connect(c); p.report(c, s, 3006);
   assert(c.state == DISARMED); // Reconnect cannot bypass USB DISARM.
   BenchController d;
   GamepadInput q;
@@ -38,5 +40,5 @@ int main() {
   q.disconnect(d); d.clearFault(); q.connect(d); q.report(d, s, 3);
   assert(d.state == ARMED);
   q.disconnect(d); assert(d.fault == GAMEPAD_DISCONNECTED);
-  puts("PASS: automatic neutral arming, brake priority, X stop, timeout, DISARM, disconnect");
+  puts("PASS: automatic neutral arming, held inputs, brake priority, X stop, DISARM, disconnect");
 }

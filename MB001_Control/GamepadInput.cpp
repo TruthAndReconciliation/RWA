@@ -39,16 +39,18 @@ void GamepadInput::disconnect(BenchController& controller) {
   raw = GamepadSample();
 }
 void GamepadInput::tick(BenchController& controller, uint32_t now) {
-  if (received && uint32_t(now - lastReportMs) >= TIMEOUT_MS) {
-    if (controller.state == ARMED) controller.disarm();
-    ready = false;
+  // Bluepad32 reports may pause while the controls are held unchanged.
+  // Keep the last request active only while the controller remains connected.
+  if (connected && received && controller.state == ARMED) {
+    Targets mapped = mapSample(raw);
+    controller.setTargets(mapped.throttle, mapped.brake, mapped.steering, now);
   }
   if (controller.state == FAULT) ready = false;
 }
 void GamepadInput::report(BenchController& controller, const GamepadSample& sample,
                           uint32_t now) {
   if (!connected) return;
-  tick(controller, now); // A late report must not hide an expired deadline.
+  tick(controller, now);
   if (received) {
     lastGapMs = uint32_t(now - lastReportMs);
     if (lastGapMs > maxGapMs) maxGapMs = lastGapMs;
