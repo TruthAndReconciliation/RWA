@@ -33,14 +33,14 @@ void GamepadInput::connect(BenchController& controller) {
   raw = GamepadSample();
 }
 void GamepadInput::disconnect(BenchController& controller) {
-  if (controller.state == ARMED) controller.trip(GAMEPAD_DISCONNECTED);
+  if (connected && received) controller.trip(GAMEPAD_DISCONNECTED);
   else controller.disarm();
   connected = false; received = false; ready = false;
   raw = GamepadSample();
 }
 void GamepadInput::tick(BenchController& controller, uint32_t now) {
   if (received && uint32_t(now - lastReportMs) >= TIMEOUT_MS) {
-    if (controller.state == ARMED) controller.trip(GAMEPAD_TIMEOUT);
+    if (controller.state == ARMED) controller.disarm();
     ready = false;
   }
   if (controller.state == FAULT) ready = false;

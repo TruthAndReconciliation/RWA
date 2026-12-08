@@ -11,6 +11,8 @@ live IMU data and the last packet written. A fresh neutral Xbox report arms
 the control board automatically once the IMU health and gyro calibration checks
 pass. Accelerometer calibration is reported but is not an arming requirement;
 IMU_ZERO and IMU_SAVE still require it at 3/3. X latches E=1 until reset.
+If Xbox reports pause for 500 ms, the control board disarms and sends neutral
+packets. A confirmed controller disconnect latches E=1.
 See [control board setup](MB001_Control/README.txt). The separate actuator
 firmware still needs a compatible UART receiver. Lean feedback is measured;
 PID correction is not active yet. The older Wi-Fi and IMU design below is

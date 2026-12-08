@@ -17,7 +17,7 @@
 #include "HardwareProtocol.h"
 #include <esp_system.h>
 
-const char FIRMWARE_VERSION[] = "0.6.3-xbox-imu-uart";
+const char FIRMWARE_VERSION[] = "0.6.4-xbox-imu-uart";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -34,12 +34,12 @@ void sendHardwareCommand(uint32_t now) {
   if (controller.state == FAULT) emergencyLatched = true;
   bool inputFresh = gamepad.connected && gamepad.received &&
                     uint32_t(now - gamepad.lastReportMs) < GamepadInput::TIMEOUT_MS;
-  if ((!inputFresh && !emergencyLatched) ||
+  if ((!gamepad.connected && !emergencyLatched) ||
       uint32_t(now - lastPacketMs) < PACKET_INTERVAL_MS) return;
 
   HardwareCommand command{};
   if (emergencyLatched) command.emergency = 1;
-  else if (controller.state == ARMED && isIMUReady()) {
+  else if (inputFresh && controller.state == ARMED && isIMUReady()) {
     command.angle = controller.target.steering / 2;
     command.brake = controller.target.brake;
     command.throttle = controller.target.throttle;
