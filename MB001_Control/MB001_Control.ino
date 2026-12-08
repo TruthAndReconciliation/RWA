@@ -23,7 +23,7 @@
 #include <esp_system.h>
 #include <math.h>
 
-const char FIRMWARE_VERSION[] = "0.8.1-brake-link-bench";
+const char FIRMWARE_VERSION[] = "0.8.2-proportional-bench";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -57,10 +57,10 @@ void sendHardwareCommand(uint32_t now) {
   if (emergencyLatched) command.emergency = 1;
   else if (gamepad.connected && gamepad.received && controller.state == ARMED &&
            (!ENABLE_IMU || isIMUReady())) {
-    command.angle = limitedSteering(controller.target.steering / 2,
+    command.angle = limitedSteering(scaledStickAngle(controller.target.steering),
                                     leanPid.correctionDeg(), pidActive());
     command.brake = controller.target.brake > 0 ? 1 : 0;
-    command.throttle = limitedThrottle(controller.target.throttle);
+    command.throttle = scaledThrottle(controller.target.throttle);
   }
   char packet[20];
   size_t length = serializeCommand(command, packet, sizeof(packet));
@@ -117,8 +117,8 @@ void printStatus(Print& out) {
              (unsigned long)gamepad.reportCount,
              gamepad.raw.throttle, gamepad.raw.brake, gamepad.raw.steering,
              gamepad.raw.stop,
-             mapped.steering / 2, mapped.brake, mapped.throttle);
-  int candidate = limitedSteering(mapped.steering / 2, leanPid.correctionDeg(), pidActive());
+             scaledStickAngle(mapped.steering), mapped.brake, scaledThrottle(mapped.throttle));
+  int candidate = limitedSteering(scaledStickAngle(mapped.steering), leanPid.correctionDeg(), pidActive());
   out.printf("PID available=%d applied=%d reference_zeroed=%d sign=%d target_lean=0.00 lean=%.2f gyro_x=%.2f kp=%.3f ki=%.3f kd=%.3f error=%.2f p=%.2f i=%.2f d=%.2f correction=%.2f candidate_a=%d\n",
              imu.valid && leanPid.hasSample(), pidActive(), imu.zeroed,
              PID_STEERING_SIGN,
