@@ -22,6 +22,10 @@ See [control board setup](MB001_Control/README.txt). The separate actuator
 firmware still needs a compatible UART receiver. Once upright zero is set, the
 lean PID corrects the outgoing A request. The final A packet is limited to
 −20…20 degrees, and the gains and steering sign need bench verification.
+For the first two-board wiring check, upload the temporary
+[actuator link test sketch](MB001_ActuatorLinkBench/README.txt) to the second
+ESP32-S3 with actuator power disconnected. Wire control TX17 to actuator RX18
+and connect the grounds; the sketch prints received frames without motor motion.
 The older Wi-Fi and IMU design below is
 retained as historical branch context.
 
