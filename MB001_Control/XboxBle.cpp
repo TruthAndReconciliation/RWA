@@ -68,7 +68,7 @@ void pollXbox(uint32_t now) {
   sample.throttle = activePad->throttle();
   sample.brake = activePad->brake();
   sample.steering = activePad->axisX();
-  sample.stop = activePad->b();
+  sample.stop = activePad->x();
   sample.zero = activePad->y();
   input->report(*bench, sample, millis());
 }

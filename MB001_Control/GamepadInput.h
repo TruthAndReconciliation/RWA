@@ -6,7 +6,7 @@ struct GamepadSample {
   int throttle = 0; // RT: 0..1023
   int brake = 0;    // LT: 0..1023
   int steering = 0; // Left stick X: -511..512
-  bool stop = false; // B requests a latched emergency stop
+  bool stop = false; // X requests a latched emergency stop
   bool zero = false; // Y requests upright reference
 };
 

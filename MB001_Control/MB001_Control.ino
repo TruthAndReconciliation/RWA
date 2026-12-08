@@ -17,7 +17,7 @@
 #include "HardwareProtocol.h"
 #include <esp_system.h>
 
-const char FIRMWARE_VERSION[] = "0.6.1-xbox-imu-uart";
+const char FIRMWARE_VERSION[] = "0.6.2-xbox-imu-uart";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -91,7 +91,7 @@ void printStatus(Print& out) {
              imu.rates.x, imu.rates.y, imu.rates.z,
              imu.gyroCal, imu.accelCal, imu.status, imu.error, (unsigned long)imu.timestamp);
   Targets mapped = gamepad.mappedTargets();
-  out.printf("GAMEPAD connected=%d ready=%d fresh=%d raw_rt=%d raw_lt=%d raw_x=%d b=%d mapped_angle=%d mapped_brake=%d mapped_throttle=%d\n",
+  out.printf("GAMEPAD connected=%d ready=%d fresh=%d raw_rt=%d raw_lt=%d raw_x=%d x=%d mapped_angle=%d mapped_brake=%d mapped_throttle=%d\n",
              gamepad.connected, gamepad.ready,
              gamepad.received && uint32_t(millis()-gamepad.lastReportMs) < GamepadInput::TIMEOUT_MS,
              gamepad.raw.throttle, gamepad.raw.brake, gamepad.raw.steering,
@@ -168,7 +168,7 @@ void processCommand(CommandPort& port, char* line) {
   switch (command.kind) {
     case CMD_HELP:
       out.println("HELP VERSION PING STATUS HEALTH IMU_DIAG IMU_PROBE IMU_RETRY IMU_RETRY_RAW IMU_ZERO IMU_SAVE DISARM STOP CLEAR_FAULT TELEMETRY 0|1");
-      out.println("XBOX: RT throttle, LT brake priority, left stick steer, B emergency stop.");
+      out.println("XBOX: RT throttle, LT brake priority, left stick steer, X emergency stop.");
       out.println("Fresh neutral stick and triggers arm automatically. Motor outputs DISABLED.");
       return;
     case CMD_VERSION: out.println(FIRMWARE_VERSION); return;

@@ -17,6 +17,9 @@ int main() {
   pad.gamepad=true; pad.data=true; BP32.updated=true;
   pollXbox(100); assert(input.connected && input.received && input.ready);
   assert(c.state==ARMED); // First fresh neutral report arms automatically.
+  assert(!input.raw.stop);
+  pad.xDown = true; pollXbox(100);
+  assert(input.raw.stop && c.state == FAULT && c.fault == USER_STOP);
   Controller second; BP32.connect(&second); assert(second.rejected);
   BP32.disconnect(&pad); assert(!input.connected);
   Controller wrongVendor; wrongVendor.properties.vendor_id=1;

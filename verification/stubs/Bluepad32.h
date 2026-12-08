@@ -5,7 +5,7 @@
 struct ControllerProperties { uint16_t vendor_id = 0x045e; uint16_t product_id = 0x0b13; };
 class Controller {
  public:
-  bool connected = true, data = false, gamepad = false, rejected = false;
+  bool connected = true, data = false, gamepad = false, rejected = false, xDown = false;
   ControllerProperties properties;
   ControllerProperties getProperties() { return properties; }
   std::string getModelName() { return "test"; }
@@ -14,7 +14,7 @@ class Controller {
   bool hasData() { return data; }
   void disconnect() { rejected = true; connected = false; }
   int throttle() { return 0; } int brake() { return 0; } int axisX() { return 0; }
-  bool l1() { return false; } bool x() { return false; } bool b() { return false; } bool y() { return false; }
+  bool l1() { return false; } bool x() { return xDown; } bool b() { return false; } bool y() { return false; }
 };
 using ControllerPtr = Controller*;
 struct FakeBluepad {

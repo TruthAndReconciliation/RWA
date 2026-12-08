@@ -7,7 +7,7 @@ On Boot enabled when using the native USB port. Keep actuator power disconnected
 The Xbox 1914 pairs directly over BLE. It arms automatically after the first
 fresh report with neutral stick and released triggers once the IMU is valid.
 RT requests 0..100% throttle. LT requests
-braking from 0..100% and suppresses throttle. Left stick X requests steering. B latches
+braking from 0..100% and suppresses throttle. Left stick X requests steering. X latches
 emergency. Y requests an upright IMU zero on its next press. Hold the sensor
 stationary and truly upright when pressing Y. The USB IMU_ZERO command has
 the same effect. A refused zero prints ERR IMU_INVALID_OR_MOVING.
@@ -51,9 +51,9 @@ and Xbox steering alone determines A. Physical calibration, timing, fault
 behavior and steering sign still need bench verification.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.6.1-xbox-imu-uart. Send STATUS, pair the controller, and verify live
+0.6.2-xbox-imu-uart. Send STATUS, pair the controller, and verify live
 GAMEPAD, imu_valid, lean/pitch and PACKET values. Use IMU_ZERO or press Y while
-upright and still. Test B and check PACKET e=1 remains until reset. With the
+upright and still. Test X and check PACKET e=1 remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.
 Do not connect actuator power for these checks.
 

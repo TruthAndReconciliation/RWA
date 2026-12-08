@@ -32,5 +32,5 @@ int main() {
   q.disconnect(d); d.clearFault(); q.connect(d); q.report(d, s, 3);
   assert(d.state == ARMED);
   q.disconnect(d); assert(d.fault == GAMEPAD_DISCONNECTED);
-  puts("PASS: automatic neutral arming, brake priority, B stop, timeout, DISARM, disconnect");
+  puts("PASS: automatic neutral arming, brake priority, X stop, timeout, DISARM, disconnect");
 }
