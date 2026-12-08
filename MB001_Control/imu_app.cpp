@@ -120,7 +120,7 @@ void updateIMU() {
 }
 
 bool zeroIMU() {
-  if (!isIMUReady() || data.accelCal != 3 || magnitude(data.rates) >= 2 ||
+  if (!isIMUReady() || magnitude(data.rates) >= 2 ||
       magnitude(data.acceleration) >= .3f)
     return false;
   leanZero = bench::lean(data.gravity.y, data.gravity.z);

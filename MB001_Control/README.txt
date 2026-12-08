@@ -19,7 +19,9 @@ bus frequency 100 kHz, IMU fusion mode uses gyro and accelerometer.
 The sensor must achieve gyro calibration 3/3 before valid=1. Accelerometer
 calibration is reported but does not block bench arming or UART packets. Its
 gravity magnitude and sensor status must still pass the validity checks.
-A full accelerometer calibration 3/3 is still required for IMU_ZERO and IMU_SAVE.
+A full accelerometer calibration 3/3 is required for IMU_SAVE. IMU_ZERO can
+set the temporary upright reference when the sensor is valid and stationary,
+even if accel_cal is below 3. This reference is not saved across resets.
 A Y press establishes the mounting upright reference, not the sensor's internal
 gyro/accelerometer calibration. After the sensor reaches gyro/accelerometer 3/3, hold the
 motorcycle still, and send IMU_SAVE on USB. The command stores the BNO055
@@ -43,7 +45,7 @@ controller remains connected; GAMEPAD fresh=0 can coexist with an active
 packet. A confirmed disconnect or X press latches E=1. PACKET a,b,t,e show what was
 actually sent; movement fields stay zero until a fresh neutral report arms the controller and the
 IMU is valid. TELEMETRY 0 stops periodic output.
-The packet is A,B,T,E followed by newline. A is steering [-50,50] degrees,
+The packet is A,B,T,E followed by newline. A is steering [-20,20] degrees,
 B is binary brake [0,1] (any LT request becomes 1), T is throttle [0,100],
 E is emergency. STATUS throttle_limit shows the active cap; GAMEPAD
 mapped_throttle is uncapped and PACKET t is capped. This board sends a
@@ -55,17 +57,18 @@ hardware reset. The restored rc-motorcycle firmware lacks that UART receiver.
 Serial1 TX GPIO17 is the outgoing packet pin; Serial1 RX GPIO18 is reserved.
 Connect TX17 to the actuator board's UART RX and share ground. Check actuator
 board pin assignments before wiring. No actuator drivers are initialized here.
-The PID line is telemetry only. It computes a proposed correction toward zero
-lean from IMU lean and gyro X, then shows candidate_a = mapped left-stick A plus
-that correction, clamped to [-50,50]. The correction is limited to +/-10 degrees.
-Tune Kp, Ki and Kd in PidTuning.h after checking the IMU axis and steering sign.
-PID applied=0 means PACKET a still comes only from the Xbox left stick.
-reference_zeroed=0 means the upright reference has not been set; interpret
-target_lean=0 and candidate_a cautiously until IMU_ZERO succeeds. These default
-gains are bench examples, not motorcycle tuning.
+After IMU_ZERO or Y sets the upright reference, PID uses lean and gyro X to
+correct the Xbox steering request toward zero lean. The PID correction is
+limited to +/-10 degrees, then the combined A packet is clamped to +/-20 degrees.
+Before upright zero, the Xbox steering request is still clamped to +/-20 degrees
+and PID applied=0. PID candidate_a shows the clamped combined request; PACKET a
+shows the last value actually sent. The default gains and PID_STEERING_SIGN in
+PidTuning.h are unverified. Check the sign with the actuator disconnected and
+supported motorcycle before applying power. Reversing the correction requires
+changing PID_STEERING_SIGN to -1 and re-uploading.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.7.1-pid-telemetry. Send STATUS, pair the controller, and verify live
+0.8.0-pid-steering. Send STATUS, pair the controller, and verify live
 GAMEPAD, imu_valid, lean/pitch, PID and PACKET values. Use IMU_ZERO or press Y while
 upright and still. Test X and check PACKET e=1 remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.

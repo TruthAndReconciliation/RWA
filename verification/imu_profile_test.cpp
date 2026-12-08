@@ -27,7 +27,8 @@ int main() {
   sample(); sample();
   assert(isIMUReady());
   assert(getIMUData().gyroCal == 3 && getIMUData().accelCal == 0);
-  assert(!zeroIMU());
+  assert(zeroIMU()); // Upright reference does not require accel calibration 3/3.
+  assert(getIMUData().zeroed);
   assert(!saveIMUCalibration());
   Wire.regs[0x35] = 0x3c;
   sample();

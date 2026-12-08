@@ -18,10 +18,11 @@
 #include "ControlLimits.h"
 #include "LeanPid.h"
 #include "PidTuning.h"
+#include "SteeringMix.h"
 #include <esp_system.h>
 #include <math.h>
 
-const char FIRMWARE_VERSION[] = "0.7.1-pid-telemetry";
+const char FIRMWARE_VERSION[] = "0.8.0-pid-steering";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -35,6 +36,17 @@ HardwareCommand lastPacket{};
 bool packetSent = false, emergencyLatched = false, lastZeroButton = false;
 const uint32_t PACKET_INTERVAL_MS = 20;
 
+bool pidActive() {
+  const IMUData& imu = getIMUData();
+  return controller.state == ARMED && imu.valid && imu.zeroed && leanPid.hasSample();
+}
+
+bool zeroForControl() {
+  if (!zeroIMU()) return false;
+  leanPid.reset();
+  return true;
+}
+
 void sendHardwareCommand(uint32_t now) {
   if (controller.state == FAULT) emergencyLatched = true;
   if ((!gamepad.connected && !emergencyLatched) ||
@@ -43,7 +55,8 @@ void sendHardwareCommand(uint32_t now) {
   HardwareCommand command{};
   if (emergencyLatched) command.emergency = 1;
   else if (gamepad.connected && gamepad.received && controller.state == ARMED && isIMUReady()) {
-    command.angle = controller.target.steering / 2;
+    command.angle = limitedSteering(controller.target.steering / 2,
+                                    leanPid.correctionDeg(), pidActive());
     command.brake = controller.target.brake > 0 ? 1 : 0;
     command.throttle = limitedThrottle(controller.target.throttle);
   }
@@ -80,11 +93,11 @@ void printStatus(Print& out) {
   const IMUData& imu = getIMUData();
   out.printf("STATUS version=%s mode=BENCH state=%s fault=%s uptime_ms=%lu "
              "requested_throttle=%d requested_brake=%d requested_steering=%d "
-             "outputs_applied=0 throttle_limit=%d imu_valid=%d imu_zeroed=%d imu_profile_restored=%d lean=%.2f pitch=%.2f\n",
+             "outputs_applied=0 throttle_limit=%d steering_limit=%d imu_valid=%d imu_zeroed=%d imu_profile_restored=%d lean=%.2f pitch=%.2f\n",
              FIRMWARE_VERSION, stateName(controller.state), faultName(controller.fault),
              (unsigned long)millis(), controller.target.throttle,
              controller.target.brake, controller.target.steering,
-             MAX_THROTTLE_PERCENT, imu.valid, imu.zeroed, wasIMUCalibrationRestored(), imu.valid ? imu.lean : NAN, imu.valid ? imu.pitch : NAN);
+             MAX_THROTTLE_PERCENT, MAX_STEERING_DEG, imu.valid, imu.zeroed, wasIMUCalibrationRestored(), imu.valid ? imu.lean : NAN, imu.valid ? imu.pitch : NAN);
   out.printf("PACKET valid=%d a=%d b=%d t=%d e=%d sent=%lu last_ms=%lu\n",
              packetSent, lastPacket.angle, lastPacket.brake, lastPacket.throttle,
              lastPacket.emergency, (unsigned long)packetCount, (unsigned long)lastPacketMs);
@@ -103,11 +116,10 @@ void printStatus(Print& out) {
              gamepad.raw.throttle, gamepad.raw.brake, gamepad.raw.steering,
              gamepad.raw.stop,
              mapped.steering / 2, mapped.brake, mapped.throttle);
-  int candidate = mapped.steering / 2 + int(roundf(leanPid.correctionDeg()));
-  if (candidate < -50) candidate = -50;
-  if (candidate > 50) candidate = 50;
-  out.printf("PID available=%d applied=0 reference_zeroed=%d target_lean=0.00 lean=%.2f gyro_x=%.2f kp=%.3f ki=%.3f kd=%.3f error=%.2f p=%.2f i=%.2f d=%.2f correction=%.2f candidate_a=%d\n",
-             imu.valid && leanPid.hasSample(), imu.zeroed,
+  int candidate = limitedSteering(mapped.steering / 2, leanPid.correctionDeg(), pidActive());
+  out.printf("PID available=%d applied=%d reference_zeroed=%d sign=%d target_lean=0.00 lean=%.2f gyro_x=%.2f kp=%.3f ki=%.3f kd=%.3f error=%.2f p=%.2f i=%.2f d=%.2f correction=%.2f candidate_a=%d\n",
+             imu.valid && leanPid.hasSample(), pidActive(), imu.zeroed,
+             PID_STEERING_SIGN,
              imu.valid ? imu.lean : NAN, imu.valid ? imu.rates.x : NAN,
              PID_GAINS.kp, PID_GAINS.ki, PID_GAINS.kd,
              leanPid.errorDeg(), leanPid.pDeg(), leanPid.iDeg(), leanPid.dDeg(),
@@ -172,7 +184,7 @@ void processCommand(CommandPort& port, char* line) {
     return;
   }
   if (strcmp(line, "IMU_ZERO") == 0) {
-    out.println(zeroIMU() ? "OK IMU_ZERO" : "ERR IMU_INVALID_OR_MOVING");
+    out.println(zeroForControl() ? "OK IMU_ZERO" : "ERR IMU_INVALID_OR_MOVING");
     return;
   }
   if (!parseCommand(line, command)) { reject(out, "SYNTAX"); return; }
@@ -266,11 +278,12 @@ void loop() {
   pollXbox(now);
   updateIMU();
   const IMUData& pidImu = getIMUData();
-  if (pidImu.valid) leanPid.update(0.0f, pidImu.lean, pidImu.rates.x, pidImu.timestamp);
+  if (pidImu.valid && pidImu.zeroed)
+    leanPid.update(0.0f, pidImu.lean, pidImu.rates.x, pidImu.timestamp);
   else leanPid.reset();
   bool zeroButton = gamepad.connected && gamepad.received && gamepad.raw.zero;
   if (zeroButton && !lastZeroButton) {
-    Serial.println(zeroIMU() ? "OK IMU_ZERO" : "ERR IMU_INVALID_OR_MOVING");
+    Serial.println(zeroForControl() ? "OK IMU_ZERO" : "ERR IMU_INVALID_OR_MOVING");
   }
   lastZeroButton = zeroButton;
   now = millis(); controller.tick(now);

@@ -10,7 +10,8 @@ BNO055 profile in NVS and the sketch restores it at boot. STATUS and TELEMETRY 1
 live IMU data and the last packet written. A fresh neutral Xbox report arms
 the control board automatically once the IMU health and gyro calibration checks
 pass. Accelerometer calibration is reported but is not an arming requirement;
-IMU_ZERO and IMU_SAVE still require it at 3/3. X latches E=1 until reset.
+IMU_ZERO can set a stationary upright reference without it, while IMU_SAVE
+still requires 3/3. X latches E=1 until reset.
 The control board retains the last Xbox request while the Bluetooth controller
 remains connected, including when input reports pause because controls are held.
 A confirmed controller disconnect latches E=1.
@@ -18,9 +19,9 @@ The UART brake field is binary (0 or 1). The control board caps outgoing
 throttle at 25% by default; change MAX_THROTTLE_PERCENT in
 `MB001_Control/ControlLimits.h` to 100 and re-upload to remove the cap.
 See [control board setup](MB001_Control/README.txt). The separate actuator
-firmware still needs a compatible UART receiver. A lean PID now reports a
-proposed steering correction and candidate A in telemetry. It does not change
-the UART A packet. The gains and steering sign need bench tuning before use.
+firmware still needs a compatible UART receiver. Once upright zero is set, the
+lean PID corrects the outgoing A request. The final A packet is limited to
+−20…20 degrees, and the gains and steering sign need bench verification.
 The older Wi-Fi and IMU design below is
 retained as historical branch context.
 
