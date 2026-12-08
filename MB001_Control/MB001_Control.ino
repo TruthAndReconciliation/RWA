@@ -17,7 +17,7 @@
 #include "HardwareProtocol.h"
 #include <esp_system.h>
 
-const char FIRMWARE_VERSION[] = "0.6.2-xbox-imu-uart";
+const char FIRMWARE_VERSION[] = "0.6.3-xbox-imu-uart";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -91,9 +91,12 @@ void printStatus(Print& out) {
              imu.rates.x, imu.rates.y, imu.rates.z,
              imu.gyroCal, imu.accelCal, imu.status, imu.error, (unsigned long)imu.timestamp);
   Targets mapped = gamepad.mappedTargets();
-  out.printf("GAMEPAD connected=%d ready=%d fresh=%d raw_rt=%d raw_lt=%d raw_x=%d x=%d mapped_angle=%d mapped_brake=%d mapped_throttle=%d\n",
+  out.printf("GAMEPAD connected=%d ready=%d fresh=%d report_age_ms=%lu last_gap_ms=%lu max_gap_ms=%lu reports=%lu raw_rt=%d raw_lt=%d raw_x=%d x=%d mapped_angle=%d mapped_brake=%d mapped_throttle=%d\n",
              gamepad.connected, gamepad.ready,
              gamepad.received && uint32_t(millis()-gamepad.lastReportMs) < GamepadInput::TIMEOUT_MS,
+             (unsigned long)(gamepad.received ? uint32_t(millis()-gamepad.lastReportMs) : 0),
+             (unsigned long)gamepad.lastGapMs, (unsigned long)gamepad.maxGapMs,
+             (unsigned long)gamepad.reportCount,
              gamepad.raw.throttle, gamepad.raw.brake, gamepad.raw.steering,
              gamepad.raw.stop,
              mapped.steering / 2, mapped.brake, mapped.throttle);

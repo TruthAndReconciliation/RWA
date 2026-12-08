@@ -33,7 +33,10 @@ If the IMU becomes invalid while armed, the board latches IMU_INVALID.
 STATUS and TELEMETRY 1 show gamepad requests, current IMU health and the last
 four-field packet actually written on UART. GAMEPAD mapped_angle,
 mapped_brake and mapped_throttle show the stick and trigger mapping even while
-disarmed. Read these only when GAMEPAD fresh=1. PACKET a,b,t,e show what was
+disarmed. Read these only when GAMEPAD fresh=1. GAMEPAD report_age_ms is the
+time since the latest input report; last_gap_ms and max_gap_ms measure gaps
+between reports since connection. A gap of 500 ms trips GAMEPAD_TIMEOUT while
+armed, even if the Bluetooth connection remains paired. PACKET a,b,t,e show what was
 actually sent; movement fields stay zero until a fresh neutral report arms the controller and the
 IMU is valid. TELEMETRY 0 stops periodic output.
 The packet is A,B,T,E followed by newline. A is steering [-50,50] degrees,
@@ -51,7 +54,7 @@ and Xbox steering alone determines A. Physical calibration, timing, fault
 behavior and steering sign still need bench verification.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.6.2-xbox-imu-uart. Send STATUS, pair the controller, and verify live
+0.6.3-xbox-imu-uart. Send STATUS, pair the controller, and verify live
 GAMEPAD, imu_valid, lean/pitch and PACKET values. Use IMU_ZERO or press Y while
 upright and still. Test X and check PACKET e=1 remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.

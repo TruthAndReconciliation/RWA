@@ -29,6 +29,7 @@ Targets GamepadInput::mappedTargets() const { return mapSample(raw); }
 void GamepadInput::connect(BenchController& controller) {
   controller.disarm();
   connected = true; received = false; ready = false;
+  reportCount = lastGapMs = maxGapMs = 0;
   raw = GamepadSample();
 }
 void GamepadInput::disconnect(BenchController& controller) {
@@ -48,6 +49,11 @@ void GamepadInput::report(BenchController& controller, const GamepadSample& samp
                           uint32_t now) {
   if (!connected) return;
   tick(controller, now); // A late report must not hide an expired deadline.
+  if (received) {
+    lastGapMs = uint32_t(now - lastReportMs);
+    if (lastGapMs > maxGapMs) maxGapMs = lastGapMs;
+  }
+  ++reportCount;
   received = true; lastReportMs = now; raw = sample;
   if (sample.stop) { controller.trip(USER_STOP); ready = false; return; }
   if (controller.state == FAULT) { ready = false; return; }

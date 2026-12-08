@@ -11,6 +11,7 @@ int main() {
   s.throttle = 1023; p.report(c, s, 0);
   assert(c.state == DISARMED && c.target.throttle == 0);
   s.throttle = 0; p.report(c, s, 1); assert(c.state == ARMED);
+  assert(p.reportCount == 2 && p.lastGapMs == 1 && p.maxGapMs == 1);
   s.throttle = 1023; s.steering = -511; p.report(c, s, 2);
   assert(c.target.throttle == 100 && c.target.steering == -100);
   s.brake = 1023; s.steering = 512; p.report(c, s, 3);
@@ -18,6 +19,8 @@ int main() {
   Targets mapped = p.mappedTargets();
   assert(mapped.brake == 100 && mapped.throttle == 0 && mapped.steering == 100);
   p.tick(c, 503); assert(c.state == FAULT && c.fault == GAMEPAD_TIMEOUT);
+  p.report(c, s, 504);
+  assert(p.lastGapMs == 501 && p.maxGapMs == 501);
   c.clearFault(); p.inhibit(); s = GamepadSample(); p.report(c, s, 504);
   assert(c.state == DISARMED); // USB DISARM prevents automatic rearming.
   p.disconnect(c); p.connect(c); p.report(c, s, 505);

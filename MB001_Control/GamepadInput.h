@@ -19,6 +19,9 @@ class GamepadInput {
   bool autoArmAllowed = true;
   bool imuReady = false;
   uint32_t lastReportMs = 0;
+  uint32_t reportCount = 0;
+  uint32_t lastGapMs = 0;
+  uint32_t maxGapMs = 0;
   GamepadSample raw;
   void connect(BenchController& controller);
   void disconnect(BenchController& controller);
