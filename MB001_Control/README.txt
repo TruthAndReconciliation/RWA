@@ -1,11 +1,11 @@
 MB001 CONTROL BOARD — Xbox Bluetooth and BNO055 bench firmware
 
-CURRENT BRAKE/LINK BENCH BUILD (0.8.2-proportional-bench): FeatureConfig.h
+CURRENT BRAKE/LINK BENCH BUILD (0.8.3-throttle-50-bench): FeatureConfig.h
 sets ENABLE_IMU=false and ENABLE_PID=false. The BNO055 may be unplugged.
 The controller arms after a neutral Xbox report without waiting for the IMU.
 LT still sends B=1 with T=0 and E=0; PID never modifies A. Full left-stick
 travel maps proportionally to -20..20 degrees, and full RT travel maps
-proportionally to 0..25% throttle. X, a confirmed Xbox disconnect,
+proportionally to 0..50% throttle. X, a confirmed Xbox disconnect,
 or another latched control fault still sends E=1. STATUS reports imu_enabled=0
 and pid_enabled=0; IMU commands return ERR IMU_DISABLED_IN_FEATURE_CONFIG.
 To restore IMU/PID later, change both switches to true, reconnect the sensor,
@@ -20,7 +20,7 @@ The Xbox 1914 pairs directly over BLE. It arms automatically after the first
 fresh report with neutral stick and released triggers. With ENABLE_IMU=true,
 arming also requires a valid IMU.
 RT requests 0..100% throttle. The UART output scales the full trigger range
-to MAX_THROTTLE_PERCENT (currently 25) in ControlLimits.h. Set that constant
+to MAX_THROTTLE_PERCENT (currently 50) in ControlLimits.h. Set that constant
 to 100 and re-upload to use the full range. LT requests braking and suppresses throttle. Left stick X
 requests steering. X latches
 emergency. Y requests an upright IMU zero on its next press. Hold the sensor
@@ -81,7 +81,7 @@ supported motorcycle before applying power. Reversing the correction requires
 changing PID_STEERING_SIGN to -1 and re-uploading.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.8.2-proportional-bench. Send STATUS, pair the controller, and verify live
+0.8.3-throttle-50-bench. Send STATUS, pair the controller, and verify live
 GAMEPAD and PACKET values. In the current bench configuration, expect PID
 applied=0, imu_enabled=0, and pid_enabled=0. Press LT and verify PACKET
 b=1 t=0 e=0; release LT and verify b=0. Test X and check PACKET e=1

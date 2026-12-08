@@ -23,7 +23,7 @@
 #include <esp_system.h>
 #include <math.h>
 
-const char FIRMWARE_VERSION[] = "0.8.2-proportional-bench";
+const char FIRMWARE_VERSION[] = "0.8.3-throttle-50-bench";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
