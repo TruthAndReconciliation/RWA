@@ -21,7 +21,7 @@
 #include <esp_system.h>
 #include <math.h>
 
-const char FIRMWARE_VERSION[] = "0.7.0-pid-telemetry";
+const char FIRMWARE_VERSION[] = "0.7.1-pid-telemetry";
 const uint32_t FRAME_TIMEOUT_MS = 250;
 const uint32_t TELEMETRY_INTERVAL_MS = 250;
 const uint32_t LINK_BAUD = 115200;
@@ -238,10 +238,10 @@ void sendTelemetry(CommandPort& port, uint32_t now) {
   if (!port.telemetry || uint32_t(now - port.lastTelemetryMs) < TELEMETRY_INTERVAL_MS) return;
   port.lastTelemetryMs = now;
   // Drop periodic reports when congested instead of accumulating a backlog.
-  if (port.stream->availableForWrite() >= 900) printStatus(*port.stream);
+  if (port.stream->availableForWrite() >= 2048) printStatus(*port.stream);
 }
 void setup() {
-  Serial.setTxBufferSize(1024);
+  Serial.setTxBufferSize(4096);
   Serial.begin(115200);
   // UART output to the separate actuator board. Buffer sizes precede begin().
   Serial1.setRxBufferSize(512);

@@ -65,7 +65,7 @@ target_lean=0 and candidate_a cautiously until IMU_ZERO succeeds. These default
 gains are bench examples, not motorcycle tuning.
 
 Bench checks: send VERSION over USB at 115200 baud and expect
-0.7.0-pid-telemetry. Send STATUS, pair the controller, and verify live
+0.7.1-pid-telemetry. Send STATUS, pair the controller, and verify live
 GAMEPAD, imu_valid, lean/pitch, PID and PACKET values. Use IMU_ZERO or press Y while
 upright and still. Test X and check PACKET e=1 remains until reset. With the
 actuator board disconnected, use a 3.3 V UART adapter to inspect TX17 packets.
