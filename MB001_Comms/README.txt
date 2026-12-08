@@ -42,9 +42,9 @@ Each UDP datagram ends a line; multiple LF-separated lines are accepted.
               below 2 degrees/s and linear acceleration below 0.3 m/s².
   BRIDGE      Return link state, receiver-reported command freshness and latch,
               Wi-Fi state and error counters. DOWN makes receiver state unknown.
-  A,B,T,E     Signed steering degrees [-50,50], brake [0,1], throttle [0,100],
+  A,B,T,E     Signed steering degrees [-50,50], brake [0,100], throttle [0,100],
               emergency [0,1]. Use decimal integers, commas and no spaces.
-              0 retracts the brake, 1 extends it. E=1 requests a latched stop.
+              0 requests retract and 100 requests full brake. E=1 requests a latched stop.
 
 Only validated four-field commands go out on Serial1, normalized and terminated
 by LF. Each input is sent once. The sender chooses its update rate (e.g. 50 Hz
@@ -97,7 +97,7 @@ Send XBOX over USB or Wi-Fi to inspect the raw input and mapping state.
 
 While fresh gamepad reports arrive, the comms board sends one four-field UART
 packet every 20 ms. Steering is the mapped -100..100 request divided by two
-to degrees. Any positive mapped brake request becomes B=1. Releasing LB sends
+to degrees. Mapped LT brake percentage becomes B=0..100. Releasing LB sends
 neutral packets. A fault sends E=1 packets until the comms board is reset.
 A disconnected or silent controller cannot continue sending nominal movement
 requests. While the controller supplies fresh input, direct USB/UDP four-field

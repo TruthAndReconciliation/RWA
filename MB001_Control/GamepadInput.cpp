@@ -14,6 +14,18 @@ static int steeringPercent(int value) {
   if (value < 0) return (value + 50) * 100 / (511 - 50);
   return (value - 50) * 100 / (512 - 50);
 }
+static Targets mapSample(const GamepadSample& sample) {
+  int brake = triggerPercent(sample.brake);
+  int throttle = sample.brake > 30 ? 0 : triggerPercent(sample.throttle);
+  Targets mapped;
+  mapped.throttle = throttle;
+  mapped.brake = brake;
+  mapped.steering = steeringPercent(sample.steering);
+  return mapped;
+}
+
+Targets GamepadInput::mappedTargets() const { return mapSample(raw); }
+
 void GamepadInput::connect(BenchController& controller) {
   controller.disarm();
   connected = true; received = false; ready = false;
@@ -52,8 +64,6 @@ void GamepadInput::report(BenchController& controller, const GamepadSample& samp
     ready = false; // A failed attempt requires releasing LB again.
     if (!mayArm || !controller.arm(now)) return;
   }
-  int brake = triggerPercent(sample.brake);
-  // Brake priority starts above the raw dead zone, even if rounding yields 0%.
-  int throttle = sample.brake > 30 ? 0 : triggerPercent(sample.throttle);
-  controller.setTargets(throttle, brake, steeringPercent(sample.steering), now);
+  Targets mapped = mapSample(sample);
+  controller.setTargets(mapped.throttle, mapped.brake, mapped.steering, now);
 }

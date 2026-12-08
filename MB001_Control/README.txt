@@ -6,7 +6,7 @@ On Boot enabled when using the native USB port. Keep actuator power disconnected
 
 The Xbox 1914 pairs directly over BLE. With a neutral stick and triggers,
 release LB, then hold LB to arm. RT requests 0..100% throttle. LT requests
-braking and suppresses throttle. Left stick X requests steering. B latches
+braking from 0..100% and suppresses throttle. Left stick X requests steering. B latches
 emergency. Y requests an upright IMU zero on its next press. Hold the sensor
 stationary and truly upright when pressing Y. The USB IMU_ZERO command has
 the same effect. A refused zero prints ERR IMU_INVALID_OR_MOVING.
@@ -27,9 +27,13 @@ A failed read or sample older than 50 ms invalidates IMU data and zero.
 If the IMU becomes invalid while armed, the board latches IMU_INVALID.
 
 STATUS and TELEMETRY 1 show gamepad requests, current IMU health and the last
-four-field packet actually written on UART. TELEMETRY 0 stops periodic output.
+four-field packet actually written on UART. GAMEPAD mapped_angle,
+mapped_brake and mapped_throttle show the stick and trigger mapping even while
+disarmed. Read these only when GAMEPAD fresh=1. PACKET a,b,t,e show what was
+actually sent; movement fields stay zero until LB arms the controller and the
+IMU is valid. TELEMETRY 0 stops periodic output.
 The packet is A,B,T,E followed by newline. A is steering [-50,50] degrees,
-B is binary brake, T is throttle [0,100], E is emergency. This board sends a
+B is brake percentage [0,100], T is throttle [0,100], E is emergency. This board sends a
 packet every 20 ms while the Xbox reports are fresh. Releasing LB sends a
 neutral packet. A fault sends E=1 until board reset. The separate actuator board
 must independently validate frames, time out stale input, and latch E=1 until

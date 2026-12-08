@@ -41,7 +41,7 @@ void sendHardwareCommand(uint32_t now) {
   if (emergencyLatched) command.emergency = 1;
   else if (controller.state == ARMED && isIMUReady()) {
     command.angle = controller.target.steering / 2;
-    command.brake = controller.target.brake > 0 ? 1 : 0;
+    command.brake = controller.target.brake;
     command.throttle = controller.target.throttle;
   }
   char packet[20];
@@ -90,11 +90,13 @@ void printStatus(Print& out) {
              imu.acceleration.x, imu.acceleration.y, imu.acceleration.z,
              imu.rates.x, imu.rates.y, imu.rates.z,
              imu.gyroCal, imu.accelCal, imu.status, imu.error, (unsigned long)imu.timestamp);
-  out.printf("GAMEPAD connected=%d ready=%d fresh=%d raw_rt=%d raw_lt=%d raw_x=%d lb=%d b=%d\n",
+  Targets mapped = gamepad.mappedTargets();
+  out.printf("GAMEPAD connected=%d ready=%d fresh=%d raw_rt=%d raw_lt=%d raw_x=%d lb=%d b=%d mapped_angle=%d mapped_brake=%d mapped_throttle=%d\n",
              gamepad.connected, gamepad.ready,
              gamepad.received && uint32_t(millis()-gamepad.lastReportMs) < GamepadInput::TIMEOUT_MS,
              gamepad.raw.throttle, gamepad.raw.brake, gamepad.raw.steering,
-             gamepad.raw.enable, gamepad.raw.stop);
+             gamepad.raw.enable, gamepad.raw.stop,
+             mapped.steering / 2, mapped.brake, mapped.throttle);
 }
 void printHealth(Print& out) {
   out.printf("HEALTH heap_free=%lu heap_min=%lu psram_total=%lu psram_free=%lu "

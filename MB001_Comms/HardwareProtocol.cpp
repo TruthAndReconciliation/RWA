@@ -3,7 +3,7 @@
 
 namespace {
 bool valid(const HardwareCommand& c) {
-  return c.angle >= -50 && c.angle <= 50 && c.brake >= 0 && c.brake <= 1 &&
+  return c.angle >= -50 && c.angle <= 50 && c.brake >= 0 && c.brake <= 100 &&
          c.throttle >= 0 && c.throttle <= 100 && c.emergency >= 0 && c.emergency <= 1;
 }
 

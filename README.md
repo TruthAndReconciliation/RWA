@@ -33,7 +33,7 @@ flowchart LR
 Solid connections are implemented on the comms board. Dashed connections show the intended inter-board wiring and protocol. Use 3.3 V UART, 115200 baud, 8N1 and a common ground. GPIO21 is the proposed hardware TX because GPIO17 on the hardware board already drives stepper pulses.
 
 1. **Input.** Send a line on comms USB or a datagram to `mb001-comms.local:4210`. Wi-Fi keeps one active sender IP and source port for a one-second inactivity window. The IP printed on USB also works.
-2. **Validation and transmission.** For example, `25,0,50,0` requests 25° steering, brake retracted, 50% throttle and nominal operation. The four fields accept decimal integers in the ranges −50…50, 0…1, 0…100 and 0…1 respectively. Brake 1 requests extension. Emergency 1 requests a latched stop. The bridge checks the complete packet and writes it once, followed by LF. Invalid input returns `ERR INVALID_COMMAND`; a full UART returns `ERR UART_BUSY`. When the sender goes quiet, transmission stops.
+2. **Validation and transmission.** For example, `25,0,50,0` requests 25° steering, brake retracted, 50% throttle and nominal operation. The four fields accept decimal integers in the ranges −50…50, 0…100, 0…100 and 0…1 respectively. Brake 100 requests full braking. Emergency 1 requests a latched stop. The bridge checks the complete packet and writes it once, followed by LF. Invalid input returns `ERR INVALID_COMMAND`; a full UART returns `ERR UART_BUSY`. When the sender goes quiet, transmission stops.
 3. **Return path.** A compatible receiver sends `RX F L` followed by LF, where F is command freshness and L is the emergency latch (each 0 or 1). Query `BRIDGE` for the latest report. After 500 ms without a valid report it shows `link=DOWN commands=UNKNOWN latch=UNKNOWN`. The `sent` counter records local UART writes. A report does not acknowledge an individual command.
 4. **Sensor path.** The BNO055 uses accelerometer/gyro fusion on a 100 kHz bus with a 100 Hz sampling target. Mount X forward, Y left, Z up. `IMU` reports gravity, linear acceleration, angular velocity, lean, pitch, calibration, health, validity and sample time. Lean and pitch come from gravity. Steering comes from the command sender.
 
@@ -56,7 +56,7 @@ The baseline is commit `9ab624b`, the version documented in the original README 
 The model 1914 controller pairs with the comms ESP32-S3 using the Bluepad32
 board package. Fresh reports send an `A,B,T,E` packet every 20 ms. The left stick
 steering request scales from −100…100 units to −50…50 degrees. LT becomes a
-binary brake request, RT supplies 0…100% throttle, and B or a controller fault
+0–100% brake request, RT supplies 0…100% throttle, and B or a controller fault
 sets emergency. LB still requires a neutral release before arming. Query
 `XBOX` on comms USB or Wi-Fi for controller state and raw inputs. Once emergency
 is set, the comms board sends E=1 until reset. Normal packets stop when reports

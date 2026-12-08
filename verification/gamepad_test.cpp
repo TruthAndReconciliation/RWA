@@ -19,6 +19,8 @@ int main() {
   s.brake = 31; p.report(c, s, 7); assert(c.target.throttle == 0);
   s.brake = 1023; s.steering = 512; p.report(c, s, 8);
   assert(c.target.brake == 100 && c.target.throttle == 0 && c.target.steering == 100);
+  Targets mapped = p.mappedTargets();
+  assert(mapped.brake == 100 && mapped.throttle == 0 && mapped.steering == 100);
   p.tick(c, 507); assert(c.state == ARMED);
   p.report(c, s, 508); assert(c.state == FAULT && c.fault == GAMEPAD_TIMEOUT);
   assert(c.target.throttle == 0 && c.target.brake == 0 && c.target.steering == 0);

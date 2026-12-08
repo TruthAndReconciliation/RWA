@@ -23,5 +23,6 @@ class GamepadInput {
   void disconnect(BenchController& controller);
   void tick(BenchController& controller, uint32_t now);
   void report(BenchController& controller, const GamepadSample& sample, uint32_t now);
+  Targets mappedTargets() const;
   void inhibit() { ready = false; }
 };
