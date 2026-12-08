@@ -20,6 +20,8 @@ int main() {
   Wire.regs[0x32] = 0xd5;
   Wire.regs[0x33] = 3;
   assert(setupIMU());
+  assert(Wire.timeoutMs == 50);
+  assert(probeIMUAddress(0x28) == 0);
   assert(!wasIMUCalibrationRestored());
   assert(!saveIMUCalibration());
   sample(); sample();

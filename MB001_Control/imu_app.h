@@ -10,6 +10,7 @@ struct IMUData {
 };
 
 bool setupIMU();
+uint8_t probeIMUAddress(uint8_t address);
 void updateIMU();
 bool isIMUReady();
 bool zeroIMU();

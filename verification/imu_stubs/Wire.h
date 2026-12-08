@@ -2,8 +2,8 @@
 #include "Arduino.h"
 #include <cstring>
 struct WireMock {
- uint8_t regs[256] = {}; uint8_t pointer=0; bool first=true, fail=false;
- bool begin(int,int,int){return true;} void setTimeOut(int){}
+ uint8_t regs[256] = {}; uint8_t pointer=0; bool first=true, fail=false; int timeoutMs=0;
+ bool begin(int,int,int){return true;} void setTimeOut(int ms){timeoutMs=ms;}
  void beginTransmission(int){first=true;}
  size_t write(uint8_t v){if(first){pointer=v;first=false;}else regs[pointer++]=v;return 1;}
  size_t write(uint8_t* b,int n){for(int i=0;i<n;i++)write(b[i]);return n;}

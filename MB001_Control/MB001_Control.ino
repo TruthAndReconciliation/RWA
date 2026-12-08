@@ -126,6 +126,17 @@ void reject(Print& out, const char* reason) {
 void processCommand(CommandPort& port, char* line) {
   Print& out = *port.stream; // replies go back where the command came from
   Command command;
+  if (strcmp(line, "IMU_PROBE") == 0) {
+    if (controller.state != DISARMED) out.println("ERR DISARM_BEFORE_IMU_PROBE");
+    else out.printf("IMU_PROBE addr28=%u addr29=%u (0=detected)\n",
+                    probeIMUAddress(0x28), probeIMUAddress(0x29));
+    return;
+  }
+  if (strcmp(line, "IMU_RETRY") == 0) {
+    if (controller.state != DISARMED) out.println("ERR DISARM_BEFORE_IMU_RETRY");
+    else out.println(setupIMU() ? "OK IMU_RETRY" : "ERR IMU_INIT_FAILED");
+    return;
+  }
   if (strcmp(line, "IMU_SAVE") == 0) {
     if (controller.state != DISARMED) out.println("ERR DISARM_BEFORE_IMU_SAVE");
     else out.println(saveIMUCalibration() ? "OK IMU_SAVE" : "ERR IMU_NOT_CALIBRATED_OR_SAVE_FAILED");
@@ -142,7 +153,7 @@ void processCommand(CommandPort& port, char* line) {
   const char* error = nullptr;
   switch (command.kind) {
     case CMD_HELP:
-      out.println("HELP VERSION PING STATUS HEALTH IMU_ZERO IMU_SAVE DISARM STOP CLEAR_FAULT TELEMETRY 0|1");
+      out.println("HELP VERSION PING STATUS HEALTH IMU_PROBE IMU_RETRY IMU_ZERO IMU_SAVE DISARM STOP CLEAR_FAULT TELEMETRY 0|1");
       out.println("XBOX: RT throttle, LT brake priority, left X steer, hold LB enable, B stop.");
       out.println("Neutral + LB released required before enabling. Motor outputs DISABLED.");
       return;
@@ -208,7 +219,7 @@ void setup() {
   Serial1.setTxBufferSize(1024);
   Serial1.begin(LINK_BAUD, SERIAL_8N1, Pins::LINK_RX, Pins::LINK_TX);
   beginXbox(controller, gamepad);
-  if (!setupIMU()) Serial.println("IMU initialization failed; check wiring and reset");
+  if (!setupIMU()) Serial.println("IMU initialization failed; send IMU_PROBE, then IMU_RETRY");
   // No wait for Serial: the controller runs with the monitor closed, too.
 }
 void loop() {

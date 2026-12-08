@@ -6,7 +6,7 @@
 namespace {
 BNO055 imu;
 IMUData data;
-bool initialized = false, sampled = false, profileRestored = false;
+bool initialized = false, sampled = false, profileRestored = false, busStarted = false;
 uint32_t previousUs = 0;
 constexpr uint32_t sampleUs = 10000, staleMs = 50;
 float leanZero = 0, pitchZero = 0;
@@ -51,14 +51,21 @@ bool setupIMU() {
   invalidate();
   sampled = false;
   profileRestored = false;
-  initialized = Wire.begin(8, 9, 100000);
+  if (!busStarted) busStarted = Wire.begin(8, 9, 100000);
+  initialized = busStarted;
   if (initialized) {
-    Wire.setTimeOut(5);
+    Wire.setTimeOut(50);
     initialized = imu.begin();
     if (initialized) profileRestored = restoreCalibration();
   }
   previousUs = micros();
   return initialized;
+}
+
+uint8_t probeIMUAddress(uint8_t address) {
+  if (!busStarted) return 0xff;
+  Wire.beginTransmission(address);
+  return Wire.endTransmission();
 }
 
 const IMUData& getIMUData() {
